@@ -950,7 +950,7 @@ const VIEWS = {
     if (V.kind === 'youtube') h += '<div id="ytSlot" class="slot" style="max-width:640px;margin-bottom:20px"></div>';
     if (m.pl) {
       const p = m.pl;
-      h += '<div class="row" style="margin-bottom:16px"><button class="btn" data-act="plBack">← Retour</button>' + thumb(p.art, '♪') + '<div style="flex:1;min-width:0"><h2 style="margin:0">' + esc(p.title) + '</h2><span class="muted small">' + esc(p.sub || '') + (m.items.length ? ' · ' + m.items.length + ' titres' : '') + '</span></div>' +
+      h += '<div class="row" style="margin-bottom:16px"><button class="btn" data-act="plBack">← Retour</button>' + thumb(p.art, '♪') + '<div style="flex:1;min-width:0"><h2 style="margin:0">' + esc(p.title) + '</h2><span class="muted small">' + esc(p.sub || '') + (m.items.length ? ' · ' + m.items.length + (m.items.length > 1 ? ' titres' : ' titre') : '') + '</span></div>' +
         (m.items.length ? '<button class="btn pri" data-act="plPlay">' + ICON.play + ' Tout lire</button><button class="btn" data-act="plShuffle">' + ICON.shuffle + ' Aléatoire</button>' : '') +
         (p.liked || p.dj ? '' : '<button class="round" data-act="favPl" aria-pressed="' + isFavPl(p.id) + '" aria-label="' + (isFavPl(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris') + '">' + (isFavPl(p.id) ? ICON.starOn : ICON.star) + '</button>') + '</div>';
       if (m.loading) h += '<div class="empty">Chargement de la playlist…</div>';
@@ -965,7 +965,7 @@ const VIEWS = {
     if (!S.settings.gClientId) h += '<div class="empty">Pour voir toutes tes playlists (même privées) et tes titres aimés, ajoute ton ID client Google dans <button class="btn sm ghost" data-act="tab" data-arg="settings">Réglages</button>.</div>';
     else if (!gLogged()) h += '<div class="empty">' + (G.was ? 'Ta session Google a expiré (elle dure une heure). Un clic suffit pour la renouveler.' : 'Connecte ton compte Google pour afficher tes playlists YouTube Music.') + ' <button class="btn sm pri" data-act="gLogin">' + (G.was ? 'Reconnexion rapide' : 'Se connecter avec Google') + '</button></div>';
     else if (m.mineLoading) h += '<div class="empty">Chargement de tes playlists…</div>';
-    else h += m.mine.length ? '<div class="grid sm">' + m.mine.map((p) => '<button class="tile" data-act="plOpen" data-ref="' + ref(p) + '">' + thumb(p.art, p.liked ? '♥' : '♪') + '<span class="t">' + esc(p.title) + '</span><span class="muted small">' + (p.count != null ? p.count + ' titres' : esc(p.sub || '')) + '</span></button>').join('') + '</div>' : '<div class="empty">Aucune playlist trouvée sur ce compte.</div>';
+    else h += m.mine.length ? '<div class="grid sm">' + m.mine.map((p) => '<button class="tile" data-act="plOpen" data-ref="' + ref(p) + '">' + thumb(p.art, p.liked ? '♥' : '♪') + '<span class="t">' + esc(p.title) + '</span><span class="muted small">' + (p.count != null ? p.count + (p.count > 1 ? ' titres' : ' titre') : esc(p.sub || '')) + '</span></button>').join('') + '</div>' : '<div class="empty">Aucune playlist trouvée sur ce compte.</div>';
     h += '</section>';
     if (m.dj) h += '<section><h2>Dernière playlist de Sifr</h2><button class="tile" data-act="plDj" style="max-width:260px">' + thumb('', '♫') + '<span class="t">' + esc(m.dj.title) + '</span><span class="muted small">' + m.dj.items.length + ' titres</span></button></section>';
     if (S.fav.ytPlaylists.length) h += '<section><h2>Playlists enregistrées</h2><div class="grid sm">' + S.fav.ytPlaylists.map((p) => '<button class="tile" data-act="plOpen" data-ref="' + ref(p) + '">' + thumb(p.art, '♪') + '<span class="t">' + esc(p.title) + '</span><span class="muted small">' + esc(p.sub || '') + '</span></button>').join('') + '</div></section>';
@@ -1770,7 +1770,7 @@ seedPodcasts();
 refreshNews();
 setInterval(() => { if (S.fav.twitch.length && S.settings.twToken) twRefreshLive().then(() => { if (S.tab === 'twitch') render(); }); }, 120000);
 setInterval(refreshNews, 600000);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 </script>
 </body>
 </html>
