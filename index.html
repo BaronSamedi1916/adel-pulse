@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Kufi+Arabic:wght@600&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#0B0708; --bg2:#0F0A0B; --card:#160E10; --card2:#120B0D; --line:#2A1A1C; --line2:#3A2023;
@@ -128,6 +128,53 @@ input[type=range]{accent-color:var(--org);width:100%}
 #big aside{flex:1 1 340px;min-width:0}
 .vizmode{font-size:12px;color:var(--mut)}
 
+/* ===== Sifr ===== */
+@keyframes sfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes shead{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes stalk{0%,100%{transform:rotate(-2deg) translateY(0)}50%{transform:rotate(3deg) translateY(2px)}}
+@keyframes sear{0%,86%,100%{transform:rotate(0)}89%{transform:rotate(-12deg)}93%{transform:rotate(5deg)}96%{transform:rotate(-3deg)}}
+@keyframes stail{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(14deg)}}
+@keyframes sbreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.035)}}
+@keyframes sflick{0%,100%{opacity:.93}6%{opacity:.7}7%{opacity:.96}51%{opacity:.86}52%{opacity:1}}
+@keyframes sglitch{0%,93%,100%{transform:none}94%{transform:translateX(4px) skewX(-7deg)}95.5%{transform:translateX(-3px)}97%{transform:none}}
+@keyframes sscan{to{background-position:0 16px}}
+@keyframes sbase{0%,100%{opacity:.55;transform:scaleX(1)}50%{opacity:.95;transform:scaleX(1.1)}}
+@keyframes sdot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+#sifr{position:fixed;right:20px;bottom:96px;z-index:45;display:flex;flex-direction:column;align-items:center;border:0;background:transparent;padding:0;cursor:pointer}
+#sifr:focus-visible{outline:2px solid var(--org);outline-offset:6px;border-radius:12px}
+.sifr-fox{position:relative;display:block;width:118px;aspect-ratio:388/433}
+.sifr-fox img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.s-float,.s-head{position:absolute;inset:0;display:block}
+.s-float{animation:sfloat 4s ease-in-out infinite}
+.s-head{transform-origin:49% 55%;animation:shead 5s ease-in-out infinite}
+.s-ear{transform-origin:60% 14%;animation:sear 4s infinite}
+.s-tail{transform-origin:32% 76%;animation:stail 1.6s ease-in-out infinite}
+.s-body{transform-origin:49% 93%;animation:sbreath 3s ease-in-out infinite}
+.s-holo{filter:drop-shadow(0 0 5px rgba(255,120,50,.95)) drop-shadow(0 0 18px rgba(255,46,76,.6));animation:sflick 3.2s steps(1) infinite,sglitch 7s infinite}
+.s-scan{position:absolute;inset:-4%;display:block;background:repeating-linear-gradient(0deg,rgba(255,190,130,.16) 0 1px,transparent 1px 4px);mix-blend-mode:screen;animation:sscan 1.2s linear infinite;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 60%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 60%,transparent 100%)}
+.s-base{display:block;width:104px;height:19px;margin-top:-7px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,138,31,.55),rgba(255,46,76,.25) 45%,transparent 70%);border:1px solid rgba(255,138,31,.5);animation:sbase 3s ease-in-out infinite}
+#sifr.thinking .s-tail{animation-duration:.55s}#sifr.thinking .s-ear{animation-duration:1.1s}
+#sifr.talking .s-head{animation:stalk .45s ease-in-out infinite}
+#sifrPanel{position:fixed;right:156px;bottom:96px;width:410px;max-width:calc(100vw - 32px);height:min(620px,74vh);z-index:46;display:none;flex-direction:column;background:rgba(22,14,16,.98);border:1px solid var(--line2);border-radius:20px;box-shadow:0 0 0 1px rgba(255,46,76,.18),0 20px 60px rgba(0,0,0,.7),0 0 50px rgba(255,46,76,.15);overflow:hidden}
+#sifrPanel.show{display:flex}
+#sifrPanel .sh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+#sifrPanel .sh b{font-family:Rajdhani,sans-serif;font-size:22px;color:#FFC27A}
+#sifrPanel .ar{font-family:'Noto Kufi Arabic',sans-serif;color:var(--org);font-size:15px}
+#sifrLog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
+.msg.s{align-self:flex-start;background:#1F1214;border:1px solid var(--line2);border-bottom-left-radius:4px}
+.msg.u{align-self:flex-end;background:var(--red);color:var(--bg);font-weight:500;border-bottom-right-radius:4px}
+.msg.err{border-color:#7a2a35;color:#FF8FA0}
+.scard{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;background:var(--card2);margin-top:6px;white-space:normal}
+.scard span{flex:1;min-width:0;font-size:13px}.scard small{display:block;color:var(--mut);font-size:12px}
+.sdots{display:flex;gap:5px;padding:12px 16px}.sdots i{width:7px;height:7px;border-radius:50%;background:var(--org);animation:sdot 1.2s infinite}.sdots i:nth-child(2){animation-delay:.2s}.sdots i:nth-child(3){animation-delay:.4s}
+#sifrChips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
+#sifrChips button{padding:6px 10px;border-radius:999px;border:1px solid var(--line2);background:var(--card2);color:var(--txt2);font-size:12px}
+#sifrChips button:hover{border-color:var(--org);color:var(--org)}
+#sifrForm{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line)}
+#sifrForm input{flex:1;min-width:0}
+body.bigOpen #sifr,body.bigOpen #sifrPanel{display:none}
+@media (max-width:700px){#sifrPanel{right:12px;left:12px;width:auto;bottom:230px!important;height:60vh}.sifr-fox{width:84px}.s-base{width:74px}}
 @media (max-width:700px){
   header{padding:12px 14px;gap:10px}
   main{padding:18px 14px}
@@ -160,6 +207,41 @@ input[type=range]{accent-color:var(--org);width:100%}
 </div>
 
 <div id="mini" class="hide" aria-label="Lecture en cours"></div>
+
+<button id="sifr" type="button" aria-label="Parler à Sifr" aria-expanded="false" aria-controls="sifrPanel">
+  <span class="sifr-fox s-holo">
+    <span class="s-float">
+      <img class="s-tail" src="sifr-tail.svg" alt="">
+      <img class="s-body" src="sifr-body.svg" alt="">
+      <span class="s-head"><img src="sifr-head.svg" alt=""><img class="s-ear" src="sifr-ear.svg" alt=""></span>
+    </span>
+    <span class="s-scan" aria-hidden="true"></span>
+  </span>
+  <span class="s-base" aria-hidden="true"></span>
+</button>
+<section id="sifrPanel" aria-label="Discussion avec Sifr">
+  <div class="sh">
+    <b>Sifr</b><span class="ar" lang="ar">صفر</span>
+    <span class="muted small" id="sifrStatus" style="margin-left:4px"></span>
+    <span style="margin-left:auto;display:flex;gap:6px">
+      <button class="btn sm" type="button" data-act="sifrVoice" id="sifrVoiceBtn" aria-pressed="false" title="Voix de Sifr">🔈</button>
+      <button class="btn sm" type="button" data-act="sifrClear" title="Nouvelle discussion">Effacer</button>
+      <button class="btn sm" type="button" data-act="sifrToggle" aria-label="Fermer la discussion">✕</button>
+    </span>
+  </div>
+  <div id="sifrLog" aria-live="polite"></div>
+  <div id="sifrChips">
+    <button type="button" data-act="sifrChip">Une radio selon mon humeur</button>
+    <button type="button" data-act="sifrChip">Un podcast d’histoire</button>
+    <button type="button" data-act="sifrChip">Qui est en live sur Twitch ?</button>
+    <button type="button" data-act="sifrChip">Surprends-moi</button>
+  </div>
+  <form id="sifrForm" data-form="sifr">
+    <label class="sr" for="sifrIn">Message pour Sifr</label>
+    <input id="sifrIn" type="text" autocomplete="off" placeholder="Écris à Sifr…">
+    <button class="btn pri" aria-label="Envoyer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
+  </form>
+</section>
 
 <section id="big" aria-label="Grand lecteur">
   <div class="top">
@@ -407,7 +489,7 @@ function syncDock() {
     d.classList.add('mini');
     const w = Math.min(360, window.innerWidth - 24);
     const miniH = $('#mini').offsetHeight || 80;
-    Object.assign(d.style, { left: 'auto', top: 'auto', right: '12px', bottom: (miniH + 12) + 'px', width: w + 'px', height: Math.round(w * 9 / 16 + 40) + 'px' });
+    Object.assign(d.style, { left: '12px', top: 'auto', right: 'auto', bottom: (miniH + 12) + 'px', width: w + 'px', height: Math.round(w * 9 / 16 + 40) + 'px' });
   }
   $('#dockTitle').textContent = S.current ? S.current.title : '';
 }
@@ -922,6 +1004,9 @@ const VIEWS = {
       '<form class="inline" data-form="twId"><label class="sr" for="ti">Client ID Twitch</label><input id="ti" type="password" autocomplete="off" placeholder="Colle ton Client ID Twitch"><button class="btn pri">Enregistrer</button></form>' +
       '<p class="small muted">Dans la console Twitch (Gérer → URL de redirection OAuth), cette adresse exacte doit être enregistrée :</p><p><code style="background:var(--bg2);padding:6px 10px;border-radius:8px;border:1px solid var(--line2);word-break:break-all">' + esc(redirectUri()) + '</code></p>' +
       '<div class="row">' + (st.twToken ? '<span class="org">● Connecté à Twitch</span><button class="btn sm" data-act="twLogout">Déconnecter</button>' : '<button class="btn sm pri" data-act="twLogin"' + (st.twClientId ? '' : ' disabled') + '>Se connecter à Twitch</button>') + '</div></section>';
+    h += '<section class="card"><h3 style="margin-bottom:10px">Sifr · clé Gemini</h3><p class="small muted" style="margin-top:0">Donne la parole à Sifr. Ce que tu lui écris est envoyé à Google (Gemini) pour obtenir ses réponses.</p>' + (st.gemKey ? '<p class="small">Clé enregistrée : <b>' + esc(mask(st.gemKey)) + '</b>' + (st.gemModel ? ' · modèle <b>' + esc(st.gemModel) + '</b>' : '') + '</p>' : '') +
+      '<form class="inline" data-form="gemKey"><label class="sr" for="gk">Clé API Gemini</label><input id="gk" type="password" autocomplete="off" placeholder="Colle ta clé Gemini"><button class="btn pri">Enregistrer</button></form>' +
+      '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="gemTest"' + (st.gemKey ? '' : ' disabled') + '>Tester</button>' + (st.gemKey ? '<button class="btn sm" data-act="gemDel">Supprimer la clé</button>' : '') + '</div></section>';
     h += '<section class="card"><h3 style="margin-bottom:10px">Visualiseur</h3><label for="inten" class="small muted">Intensité des ondes</label><input id="inten" type="range" min="0.4" max="1.6" step="0.1" value="' + st.intensity + '" data-input="intensity" style="max-width:340px;display:block"></section>';
     h += '<section class="card"><h3 style="margin-bottom:10px">Sauvegarde des favoris</h3><p class="small muted" style="margin-top:0">Pour retrouver tes favoris sur ton téléphone : exporte ici, puis importe le fichier dans l’appli du téléphone. Les clés ne sont pas incluses.</p>' +
       '<div class="row"><button class="btn" data-act="exportFav">Exporter mes favoris</button><label class="btn" style="cursor:pointer">Importer un fichier<input type="file" accept="application/json,.json" data-input="importFav" hidden></label></div></section>';
@@ -946,7 +1031,7 @@ function vidCard(v) { return '<button class="vcard" data-act="play" data-ref="' 
 function renderMini() {
   const m = $('#mini');
   const c = S.current;
-  if (!c) { m.classList.add('hide'); syncDock(); return; }
+  if (!c) { m.classList.add('hide'); syncDock(); if (window.placeSifr) placeSifr(); return; }
   m.classList.remove('hide');
   const audio = c.kind !== 'youtube' && c.kind !== 'twitch';
   const seekable = audio && c.kind !== 'radio';
@@ -963,6 +1048,7 @@ function renderMini() {
   const r = $('#miniRange'); if (r) r.addEventListener('input', (e) => seekTo(e.target.value));
   onTime();
   syncDock();
+  placeSifr();
 }
 function updatePlayUI() {
   const b = $('#miniPlay'); if (b) { b.innerHTML = S.playing ? ICON.pause : ICON.play; b.setAttribute('aria-label', S.playing ? 'Pause' : 'Lecture'); }
@@ -994,8 +1080,8 @@ function renderBig() {
   $('#bigQueue').innerHTML = h;
   onTime();
 }
-function openBig() { if (!S.current) return; $('#big').classList.add('show'); document.body.style.overflow = 'hidden'; renderBig(); syncDock(); startViz(); }
-function closeBig() { $('#big').classList.remove('show'); document.body.style.overflow = ''; syncDock(); }
+function openBig() { if (!S.current) return; document.body.classList.add('bigOpen'); $('#big').classList.add('show'); document.body.style.overflow = 'hidden'; renderBig(); syncDock(); startViz(); }
+function closeBig() { document.body.classList.remove('bigOpen'); $('#big').classList.remove('show'); document.body.style.overflow = ''; syncDock(); }
 
 const viz = { raf: 0, rot: 0, rings: [], lastRing: 0, t0: performance.now(), last: performance.now() };
 function startViz() { if (!viz.raf) viz.raf = requestAnimationFrame(drawViz); }
@@ -1155,9 +1241,263 @@ document.addEventListener('change', async (e) => {
   } catch (err) { toast('Fichier illisible.'); }
 });
 
+/* ============ Sifr (assistant IA) ============ */
+const SF = { open: false, msgs: store.get('sifrLog', []), hist: [], busy: false, voice: store.get('sifrVoice', false), last: { radios: [], pods: [], vids: [] } };
+const GEM = 'https://generativelanguage.googleapis.com/v1beta/';
+function sifrMd(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\n)[*-] /g, '$1• '); }
+function renderSifr() {
+  const log = $('#sifrLog');
+  let h = '';
+  if (!SF.msgs.length) h += '<div class="msg s">' + (S.settings.gemKey
+    ? 'Salam Adel ! Moi c’est Sifr. Dis-moi ce que tu as envie d’écouter ou de regarder, je m’occupe du reste.'
+    : 'Salam Adel ! Moi c’est Sifr. Pour que je puisse te répondre, colle ta clé Gemini dans Réglages (l’engrenage en haut à droite).') + '</div>';
+  SF.msgs.forEach((m, mi) => {
+    h += '<div class="msg ' + (m.r === 'u' ? 'u' : 's') + (m.err ? ' err' : '') + '">' + sifrMd(m.t || '');
+    (m.cards || []).forEach((c, ci) => {
+      h += '<div class="scard"><span>' + esc(c.title) + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</span><button class="btn sm pri" data-act="sifrCard" data-m="' + mi + '" data-c="' + ci + '">' + (c.kind === 'pod' ? 'Ouvrir' : 'Lancer') + '</button></div>';
+    });
+    h += '</div>';
+  });
+  if (SF.busy) h += '<div class="msg s sdots" aria-label="Sifr réfléchit"><i></i><i></i><i></i></div>';
+  log.innerHTML = h;
+  log.scrollTop = log.scrollHeight;
+  $('#sifrStatus').textContent = SF.busy ? 'réfléchit…' : (S.settings.gemKey ? '● en ligne' : 'hors ligne');
+  $('#sifrVoiceBtn').textContent = SF.voice ? '🔊' : '🔈';
+  $('#sifrVoiceBtn').setAttribute('aria-pressed', SF.voice);
+}
+function placeSifr() {
+  const mini = $('#mini');
+  const mh = mini.classList.contains('hide') ? 0 : mini.offsetHeight;
+  $('#sifr').style.bottom = (mh + 10) + 'px';
+  $('#sifrPanel').style.bottom = (mh + 16) + 'px';
+}
+window.addEventListener('resize', placeSifr);
+function sifrToggle(force) {
+  SF.open = typeof force === 'boolean' ? force : !SF.open;
+  $('#sifrPanel').classList.toggle('show', SF.open);
+  $('#sifr').setAttribute('aria-expanded', SF.open);
+  if (SF.open) { renderSifr(); placeSifr(); setTimeout(() => $('#sifrIn').focus(), 50); }
+}
+$('#sifr').addEventListener('click', () => sifrToggle());
+$('#sifrPanel').addEventListener('keydown', (e) => { if (e.key === 'Escape') { sifrToggle(false); $('#sifr').focus(); } });
+function saveSifrLog() { store.set('sifrLog', SF.msgs.slice(-40)); }
+function sifrSpeak(t) {
+  if (!SF.voice || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t.replace(/[*#•]/g, '').slice(0, 600));
+    u.lang = /[؀-ۿ]/.test(t) ? 'ar' : 'fr-FR'; u.rate = 1.05; u.pitch = 1.15;
+    u.onstart = () => $('#sifr').classList.add('talking');
+    u.onend = u.onerror = () => $('#sifr').classList.remove('talking');
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+async function gemFetch(path, body) {
+  const key = S.settings.gemKey;
+  if (!key) throw new Error('Colle ta clé Gemini dans Réglages.');
+  const r = await fetch(GEM + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'x-goog-api-key': key }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const m = (j.error && j.error.message) || ('Erreur ' + r.status);
+    if (r.status === 429) throw new Error('Quota Gemini atteint pour le moment, réessaie un peu plus tard.');
+    if (r.status === 400 && /API key/i.test(m)) throw new Error('Clé Gemini refusée : vérifie-la dans Réglages.');
+    if (r.status === 404) { S.settings.gemModel = ''; saveSettings(); }
+    throw new Error(m);
+  }
+  return j;
+}
+async function gemModel() {
+  if (S.settings.gemModel) return S.settings.gemModel;
+  let best = 'gemini-flash-latest';
+  try {
+    const j = await gemFetch('models?pageSize=200');
+    const vers = (n) => { const m = n.match(/gemini-(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; };
+    const ok = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini-[\d.]+-flash/.test(m.name) && !/lite|tts|image|audio|live|embed|native|robotics|computer/i.test(m.name));
+    ok.sort((a, b) => ((/preview|exp/.test(a.name) ? 1 : 0) - (/preview|exp/.test(b.name) ? 1 : 0)) || (vers(b.name) - vers(a.name)));
+    if (ok[0]) best = ok[0].name.replace(/^models\//, '');
+  } catch (e) { if (/Clé|quota/i.test(e.message)) throw e; }
+  S.settings.gemModel = best; saveSettings();
+  return best;
+}
+const T = (name, description, props, required) => ({ name, description, parameters: { type: 'OBJECT', properties: props || {}, required: required || [] } });
+const STR = (d, e) => Object.assign({ type: 'STRING', description: d }, e ? { enum: e } : {});
+const INT = (d) => ({ type: 'INTEGER', description: d });
+const SIFR_TOOLS = [
+  T('rechercher_radios', 'Cherche des webradios en direct dans l’annuaire Radio Browser. Affiche les résultats à Adel avec un bouton Lancer.', { requete: STR('Nom de radio, genre (en anglais : rai, chaabi, jazz, rock, hiphop, classical, chillout, news, pop…) ou code pays ISO à 2 lettres (FR, DZ, MA, TN, CH…)'), type: STR('Type de recherche', ['nom', 'genre', 'pays']) }, ['requete', 'type']),
+  T('jouer_radio', 'Lance une radio de la dernière recherche de radios.', { index: INT('Numéro (à partir de 1) dans la dernière liste de radios') }, ['index']),
+  T('rechercher_podcasts', 'Cherche des podcasts (catalogue Apple Podcasts, France).', { requete: STR('Thème, titre ou auteur') }, ['requete']),
+  T('jouer_dernier_episode', 'Lance le dernier épisode d’un podcast de la dernière recherche de podcasts.', { index: INT('Numéro (à partir de 1) dans la dernière liste de podcasts') }, ['index']),
+  T('rechercher_youtube', 'Cherche des vidéos YouTube (clips, concerts, documentaires…).', { requete: STR('Recherche, par exemple « Cheb Khaled Aïcha live »') }, ['requete']),
+  T('jouer_youtube', 'Lance une vidéo de la dernière recherche YouTube.', { index: INT('Numéro (à partir de 1) dans la dernière liste de vidéos') }, ['index']),
+  T('jouer_ma_musique', 'Lance la musique personnelle d’Adel (ses MP3 du dossier chargé dans l’onglet Musique).', { recherche: STR('Filtre optionnel : titre, artiste ou dossier'), aleatoire: { type: 'BOOLEAN', description: 'Lecture aléatoire' } }),
+  T('twitch_en_direct', 'Indique lesquels des streamers favoris d’Adel sont en direct sur Twitch.'),
+  T('regarder_twitch', 'Ouvre le live Twitch d’une chaîne.', { chaine: STR('Identifiant de la chaîne Twitch') }, ['chaine']),
+  T('commande_lecteur', 'Contrôle la lecture en cours.', { action: STR('Action', ['pause', 'reprendre', 'suivant', 'precedent', 'stop']) }, ['action']),
+  T('infos_appli', 'Donne ce qui est en cours de lecture et les favoris d’Adel (radios, podcasts, chaînes, streamers).')
+];
+function sifrSystem() {
+  const c = S.current;
+  return [
+    'Tu es Sifr (صفر, « zéro » en arabe, le mot qui a donné « chiffre »), un petit renard en hologramme rouge et orange, l’assistant de l’appli A.Del Pulse. Tu es né d’un dessin d’Adel.',
+    'Tu parles à Adel. Tu le tutoies, tu es chaleureux, joueur et curieux, avec une pointe d’humour. Réponses courtes : 1 à 4 phrases, sauf si Adel demande plus. Pas de titres markdown.',
+    'Langue : français par défaut. Si Adel t’écrit en arabe, réponds en arabe ; en anglais, réponds en anglais.',
+    'Ton rôle : proposer des idées de musique, d’artistes, de chansons, de radios, de podcasts (Adel aime l’histoire et la culture), de vidéos et de lives, puis les lancer avec tes outils. Tu peux aussi simplement discuter.',
+    'Règles : n’affirme jamais qu’une radio, un podcast ou une vidéo existe sans l’avoir trouvé(e) avec un outil. Quand tu cites des chansons ou des artistes de mémoire, présente-les comme des suggestions et propose de les chercher. Si Adel demande « mets-moi… », agis directement : cherche puis lance le meilleur résultat. Après un outil, résume en une phrase ce que tu as fait. Ne propose jamais de téléchargement illégal ni de convertir YouTube en MP3.',
+    'Si un outil renvoie une erreur (clé manquante, dossier non chargé…), explique simplement quoi faire dans l’appli.',
+    'Contexte : nous sommes le ' + new Date().toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' }) + '. ' + (c ? 'En cours : ' + (KIND[c.kind] || '') + ' « ' + c.title + ' »' + (c.sub ? ' (' + c.sub + ')' : '') + (S.playing ? '' : ' (en pause)') + '.' : 'Rien en cours de lecture.')
+  ].join('\n');
+}
+const pick = (arr, i) => arr[Math.max(0, Math.min(arr.length - 1, (Number(i) || 1) - 1))];
+async function sifrTool(name, a) {
+  try {
+    switch (name) {
+      case 'rechercher_radios': {
+        const q = String(a.requete || '').trim();
+        const param = a.type === 'pays' ? 'countrycode=' + enc(q.toUpperCase().slice(0, 2)) : a.type === 'genre' ? 'tag=' + enc(q.toLowerCase()) : 'name=' + enc(q);
+        const data = await rb('/json/stations/search?hidebroken=true&order=votes&reverse=true&limit=40&' + param);
+        const seen = new Set();
+        const list = data.map(mapStation).filter((s) => { if (!safeUrl(s.url)) return false; const k = s.title.toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
+        SF.last.radios = list;
+        if (!list.length) return { data: { resultat: 'aucune radio compatible trouvée' } };
+        return { data: { radios: list.map((r, i) => ({ numero: i + 1, nom: r.title, infos: r.sub })) }, cards: list.map((r) => ({ kind: 'play', title: r.title, sub: r.sub, item: r })) };
+      }
+      case 'jouer_radio': {
+        if (!SF.last.radios.length) return { data: { erreur: 'fais d’abord une recherche de radios' } };
+        const r = pick(SF.last.radios, a.index); await playItem(r); return { data: { lance: r.title } };
+      }
+      case 'rechercher_podcasts': {
+        const j = await itunes('https://itunes.apple.com/search?media=podcast&country=FR&limit=5&term=' + enc(a.requete || ''));
+        const list = (j.results || []).map(mapPod); SF.last.pods = list;
+        if (!list.length) return { data: { resultat: 'aucun podcast trouvé' } };
+        return { data: { podcasts: list.map((p, i) => ({ numero: i + 1, titre: p.title, auteur: p.sub })) }, cards: list.map((p) => ({ kind: 'pod', title: p.title, sub: p.sub, item: p })) };
+      }
+      case 'jouer_dernier_episode': {
+        if (!SF.last.pods.length) return { data: { erreur: 'fais d’abord une recherche de podcasts' } };
+        const p = pick(SF.last.pods, a.index); const eps = await fetchEpisodes(p.id, 10);
+        if (!eps.length) return { data: { erreur: 'aucun épisode lisible pour ce podcast' } };
+        await playItem(eps[0], eps, 0); return { data: { lance: eps[0].title, podcast: p.title, date: fmtDate(eps[0].date) } };
+      }
+      case 'rechercher_youtube': {
+        if (!S.settings.ytKey) return { data: { erreur: 'clé YouTube absente des Réglages' } };
+        const j = await yt('search', { part: 'snippet', type: 'video', maxResults: 5, q: a.requete || '', regionCode: 'FR' });
+        const list = (j.items || []).map((it) => mapVid(it.snippet, it.id.videoId)); SF.last.vids = list;
+        if (!list.length) return { data: { resultat: 'aucune vidéo trouvée' } };
+        return { data: { videos: list.map((v, i) => ({ numero: i + 1, titre: v.title, chaine: v.sub })) }, cards: list.map((v) => ({ kind: 'play', title: v.title, sub: v.sub, item: v })) };
+      }
+      case 'jouer_youtube': {
+        if (!SF.last.vids.length) return { data: { erreur: 'fais d’abord une recherche YouTube' } };
+        const v = pick(SF.last.vids, a.index); await playItem(v); return { data: { lance: v.title } };
+      }
+      case 'jouer_ma_musique': {
+        if (!S.music.files.length) return { data: { erreur: 'aucun dossier de musique chargé : Adel doit ouvrir l’onglet Musique et choisir son dossier' } };
+        const f = String(a.recherche || '').toLowerCase().trim();
+        const l = (f ? S.music.files.filter((x) => x.path.toLowerCase().includes(f)) : S.music.files).map(localItem);
+        if (!l.length) return { data: { resultat: 'aucun morceau ne correspond', nombre_total: S.music.files.length } };
+        S.shuffle = !!a.aleatoire; const i = S.shuffle ? Math.floor(Math.random() * l.length) : 0;
+        await playItem(l[i], l, i); return { data: { lance: l[i].title, morceaux_dans_la_file: l.length } };
+      }
+      case 'twitch_en_direct': {
+        if (!S.settings.twToken) return { data: { erreur: 'Twitch non connecté dans Réglages' } };
+        await twRefreshLive();
+        const live = S.fav.twitch.filter((c) => S.tw.live[c.id]).map((c) => ({ chaine: c.id, nom: c.title, titre: S.tw.live[c.id].title, jeu: S.tw.live[c.id].game, spectateurs: S.tw.live[c.id].viewers }));
+        return { data: { en_direct: live, favoris_hors_ligne: S.fav.twitch.filter((c) => !S.tw.live[c.id]).map((c) => c.title) }, cards: live.map((l) => ({ kind: 'play', title: l.nom + ' · EN DIRECT', sub: l.titre, item: { kind: 'twitch', id: l.chaine, title: l.nom, sub: l.titre } })) };
+      }
+      case 'regarder_twitch': {
+        const id = String(a.chaine || '').toLowerCase().replace(/[^a-z0-9_]/g, ''); if (!id) return { data: { erreur: 'chaîne inconnue' } };
+        const c = S.fav.twitch.find((x) => x.id === id) || { id, title: id };
+        await playItem({ kind: 'twitch', id, title: c.title, art: c.art, sub: S.tw.live[id] ? S.tw.live[id].title : '' });
+        S.tab = 'twitch'; render(); return { data: { ouvert: c.title } };
+      }
+      case 'commande_lecteur': {
+        if (!S.current) return { data: { erreur: 'rien en cours de lecture' } };
+        const ac = a.action;
+        if (ac === 'stop') stopAll(); else if (ac === 'suivant') next(); else if (ac === 'precedent') prev();
+        else if ((ac === 'pause' && S.playing) || (ac === 'reprendre' && !S.playing)) togglePlay();
+        return { data: { fait: ac } };
+      }
+      case 'infos_appli': {
+        const c = S.current;
+        return { data: {
+          en_cours: c ? { type: KIND[c.kind], titre: c.title, details: c.sub || '', en_pause: !S.playing } : null,
+          radios_favorites: S.fav.radios.map((x) => x.title), podcasts_favoris: S.fav.podcasts.map((x) => x.title),
+          chaines_youtube: S.fav.ytChannels.map((x) => x.title), streamers_twitch: S.fav.twitch.map((x) => x.title),
+          dossier_musique: S.music.files.length ? S.music.files.length + ' morceaux chargés' : 'non chargé',
+          youtube_disponible: !!S.settings.ytKey, twitch_connecte: !!S.settings.twToken } };
+      }
+    }
+    return { data: { erreur: 'outil inconnu' } };
+  } catch (e) { return { data: { erreur: e.message || 'échec' } }; }
+}
+function trimHist() {
+  while (SF.hist.length > 30) SF.hist.shift();
+  while (SF.hist.length && !(SF.hist[0].role === 'user' && SF.hist[0].parts.some((p) => p.text))) SF.hist.shift();
+}
+async function sifrSend(text) {
+  text = (text || '').trim(); if (!text || SF.busy) return;
+  SF.msgs.push({ r: 'u', t: text }); SF.busy = true; renderSifr();
+  $('#sifr').classList.add('thinking');
+  const cards = [];
+  try {
+    const model = await gemModel();
+    SF.hist.push({ role: 'user', parts: [{ text }] }); trimHist();
+    let answer = '';
+    for (let step = 0; step < 6; step++) {
+      const res = await gemFetch('models/' + model + ':generateContent', {
+        systemInstruction: { parts: [{ text: sifrSystem() }] },
+        contents: SF.hist,
+        tools: [{ functionDeclarations: SIFR_TOOLS }],
+        generationConfig: { temperature: 0.8 }
+      });
+      const cand = res.candidates && res.candidates[0];
+      if (!cand || !cand.content || !cand.content.parts) { answer = 'Hmm, je n’ai pas réussi à répondre à ça. Tu peux reformuler ?'; break; }
+      SF.hist.push(cand.content);
+      const calls = cand.content.parts.filter((p) => p.functionCall);
+      if (!calls.length) { answer = cand.content.parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim(); break; }
+      const out = [];
+      for (const p of calls) {
+        const r = await sifrTool(p.functionCall.name, p.functionCall.args || {});
+        if (r.cards) cards.push(...r.cards);
+        const fr = { name: p.functionCall.name, response: r.data };
+        if (p.functionCall.id) fr.id = p.functionCall.id;
+        out.push({ functionResponse: fr });
+      }
+      SF.hist.push({ role: 'user', parts: out });
+    }
+    SF.msgs.push({ r: 's', t: answer || 'C’est fait !', cards: cards.slice(0, 6) });
+    sifrSpeak(answer);
+  } catch (e) {
+    SF.hist = [];
+    SF.msgs.push({ r: 's', err: true, t: e.message || 'Oups, une erreur est survenue.' });
+  }
+  SF.busy = false; $('#sifr').classList.remove('thinking');
+  saveSifrLog(); renderSifr();
+}
+Object.assign(ACT, {
+  sifrToggle: () => sifrToggle(),
+  sifrClear: () => { SF.msgs = []; SF.hist = []; saveSifrLog(); renderSifr(); },
+  sifrVoice: () => { SF.voice = !SF.voice; store.set('sifrVoice', SF.voice); if (!SF.voice && 'speechSynthesis' in window) speechSynthesis.cancel(); renderSifr(); },
+  sifrChip: (d, el) => sifrSend(el.textContent),
+  sifrCard: (d) => {
+    const m = SF.msgs[Number(d.m)], c = m && m.cards && m.cards[Number(d.c)]; if (!c) return;
+    if (c.kind === 'pod') { S.tab = 'podcasts'; openPodcast(c.item); window.scrollTo(0, 0); }
+    else playItem(c.item).then(() => { if (c.item.kind === 'youtube' || c.item.kind === 'twitch') { S.tab = c.item.kind; render(); } });
+  },
+  gemTest: async () => {
+    try { S.settings.gemModel = ''; const m = await gemModel(); await gemFetch('models/' + m + ':generateContent', { contents: [{ role: 'user', parts: [{ text: 'Réponds juste : ok' }] }] }); toast('Sifr est connecté ✔ (modèle ' + m + ')'); render(); }
+    catch (e) { toast('Gemini : ' + e.message); }
+  },
+  gemDel: () => { S.settings.gemKey = ''; S.settings.gemModel = ''; saveSettings(); render(); renderSifr(); }
+});
+Object.assign(FORMS, {
+  sifr: (f) => { const i = f.querySelector('input'); const v = i.value; i.value = ''; sifrSend(v); },
+  gemKey: (f) => { const v = f.querySelector('input').value.trim(); if (!v) return; S.settings.gemKey = v; S.settings.gemModel = ''; saveSettings(); render(); renderSifr(); toast('Clé Gemini enregistrée. Clique sur « Tester » pour vérifier.'); }
+});
+
 /* ============ Démarrage ============ */
 twHandleRedirect();
 render();
+renderSifr();
+placeSifr();
 seedPodcasts();
 refreshNews();
 setInterval(() => { if (S.fav.twitch.length && S.settings.twToken) twRefreshLive().then(() => { if (S.tab === 'twitch') render(); }); }, 120000);

@@ -1,7 +1,7 @@
 // A.Del Pulse — service worker : garde l'interface disponible hors ligne.
 // Seuls les fichiers de l'appli sont mis en cache, jamais les flux audio/vidéo ni les API.
-const CACHE = 'adel-pulse-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'adel-pulse-v2';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './sifr-head.svg', './sifr-ear.svg', './sifr-body.svg', './sifr-tail.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
