@@ -1299,6 +1299,7 @@ async function gemFetch(path, body) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const m = (j.error && j.error.message) || ('Erreur ' + r.status);
+    if (r.status === 503 || r.status === 500 || (r.status === 429 && !/prepay/i.test(m))) { const e = new Error(m); e.busy = true; e.status = r.status; throw e; }
     if (/prepayment|prepay/i.test(m)) throw new Error('Google bloque Gemini : ce projet demande des crédits prépayés. Utilise une clé du projet gratuit (sans facturation) ou achète des crédits dans AI Studio → Billing.');
     if (/billing|free tier|quota/i.test(m) && r.status === 429) throw new Error('Quota Gemini atteint pour le moment (offre gratuite limitée). Réessaie dans un moment.');
     if (r.status === 429) throw new Error('Quota Gemini atteint pour le moment, réessaie un peu plus tard.');
@@ -1307,6 +1308,46 @@ async function gemFetch(path, body) {
     throw new Error(m);
   }
   return j;
+}
+async function gemModels() {
+  if (S.settings.gemModels && S.settings.gemModels.length) return S.settings.gemModels;
+  let list = [];
+  try {
+    const j = await gemFetch('models?pageSize=200');
+    const vers = (n) => { const m = n.match(/gemini-(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; };
+    const ok = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini-[\d.]+-flash/.test(m.name) && !/tts|image|audio|live|embed|native|robotics|computer/i.test(m.name));
+    const score = (n) => (/preview|exp/.test(n) ? 2 : 0) + (/lite/.test(n) ? 1 : 0);
+    ok.sort((a, b) => (vers(b.name) - vers(a.name)) || (score(a.name) - score(b.name)));
+    // ordre : meilleur Flash stable, puis Flash-Lite, puis versions précédentes
+    const names = ok.map((m) => m.name.replace(/^models\//, ''));
+    const stable = names.filter((n) => !/preview|exp/.test(n));
+    list = stable.concat(names.filter((n) => !stable.includes(n))).slice(0, 6);
+  } catch (e) { if (/Clé|quota/i.test(e.message)) throw e; }
+  if (!list.length) list = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+  S.settings.gemModels = list; saveSettings();
+  return list;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function gemGenerate(body) {
+  const list = await gemModels();
+  const start = Math.max(0, list.indexOf(S.settings.gemModel));
+  const order = list.slice(start).concat(list.slice(0, start)).slice(0, 4);
+  let lastErr;
+  for (const model of order) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await gemFetch('models/' + model + ':generateContent', body);
+        if (S.settings.gemModel !== model) { S.settings.gemModel = model; saveSettings(); }
+        return res;
+      } catch (e) {
+        lastErr = e;
+        if (!e.busy) throw e;
+        $('#sifrStatus').textContent = 'très demandé, j\u2019insiste…';
+        await sleep(attempt ? 2500 : 1200);
+      }
+    }
+  }
+  throw new Error('Gemini est saturé en ce moment (offre gratuite très demandée). Réessaie dans une minute.');
 }
 async function gemModel() {
   if (S.settings.gemModel) return S.settings.gemModel;
@@ -1440,11 +1481,10 @@ async function sifrSend(text) {
   $('#sifr').classList.add('thinking');
   const cards = [];
   try {
-    const model = await gemModel();
     SF.hist.push({ role: 'user', parts: [{ text }] }); trimHist();
     let answer = '';
     for (let step = 0; step < 6; step++) {
-      const res = await gemFetch('models/' + model + ':generateContent', {
+      const res = await gemGenerate({
         systemInstruction: { parts: [{ text: sifrSystem() }] },
         contents: SF.hist,
         tools: [{ functionDeclarations: SIFR_TOOLS }],
@@ -1485,14 +1525,14 @@ Object.assign(ACT, {
     else playItem(c.item).then(() => { if (c.item.kind === 'youtube' || c.item.kind === 'twitch') { S.tab = c.item.kind; render(); } });
   },
   gemTest: async () => {
-    try { S.settings.gemModel = ''; const m = await gemModel(); await gemFetch('models/' + m + ':generateContent', { contents: [{ role: 'user', parts: [{ text: 'Réponds juste : ok' }] }] }); toast('Sifr est connecté ✔ (modèle ' + m + ')'); render(); }
+    try { S.settings.gemModel = ''; S.settings.gemModels = []; await gemGenerate({ contents: [{ role: 'user', parts: [{ text: 'Réponds juste : ok' }] }] }); toast('Sifr est connecté ✔ (modèle ' + S.settings.gemModel + ')'); render(); }
     catch (e) { toast('Gemini : ' + e.message); }
   },
-  gemDel: () => { S.settings.gemKey = ''; S.settings.gemModel = ''; saveSettings(); render(); renderSifr(); }
+  gemDel: () => { S.settings.gemKey = ''; S.settings.gemModel = ''; S.settings.gemModels = []; saveSettings(); render(); renderSifr(); }
 });
 Object.assign(FORMS, {
   sifr: (f) => { const i = f.querySelector('input'); const v = i.value; i.value = ''; sifrSend(v); },
-  gemKey: (f) => { const v = f.querySelector('input').value.trim(); if (!v) return; S.settings.gemKey = v; S.settings.gemModel = ''; saveSettings(); render(); renderSifr(); toast('Clé Gemini enregistrée. Clique sur « Tester » pour vérifier.'); }
+  gemKey: (f) => { const v = f.querySelector('input').value.trim(); if (!v) return; S.settings.gemKey = v; S.settings.gemModel = ''; S.settings.gemModels = []; saveSettings(); render(); renderSifr(); toast('Clé Gemini enregistrée. Clique sur « Tester » pour vérifier.'); }
 });
 
 /* ============ Démarrage ============ */
