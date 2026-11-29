@@ -29,18 +29,19 @@ h3{font-size:20px;margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* header */
-header{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:18px;padding:14px 32px;background:rgba(15,10,11,.97);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:30;display:flex;flex-wrap:nowrap;align-items:center;gap:18px;padding:14px 32px;background:rgba(15,10,11,.97);border-bottom:1px solid var(--line)}
 .logo{display:flex;align-items:center;gap:10px;font-family:Rajdhani,sans-serif;font-weight:700;font-size:26px;letter-spacing:1px}
 .logo svg{filter:drop-shadow(0 0 6px var(--red))}
 .logo b{color:var(--org)}
-nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 600px}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 0;min-width:0}
+#setbtn{flex:none;margin-left:auto}
 .tab{padding:9px 14px;border-radius:10px;border:0;background:transparent;font-family:Rajdhani,sans-serif;font-weight:600;font-size:17px;color:var(--txt2)}
 .tab:hover{background:var(--card)}
 .tab.on{background:var(--red);color:var(--bg);font-weight:700;box-shadow:var(--glow)}
 .iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt2);display:inline-flex;align-items:center;justify-content:center}
 .iconbtn.on{border-color:var(--red);color:var(--red)}
 
-main{max-width:1360px;margin:0 auto;padding:28px 32px 40px;display:flex;flex-direction:column;gap:36px}
+main{max-width:1360px;margin:0 auto;padding:28px max(32px, calc(170px - (100vw - 1360px) / 2)) 150px 32px;display:flex;flex-direction:column;gap:36px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
 .glowcard{border-color:var(--line2);box-shadow:0 0 0 1px rgba(255,46,76,.15),0 0 40px rgba(255,46,76,.12)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
@@ -175,9 +176,10 @@ input[type=range]{accent-color:var(--org);width:100%}
 #sifrForm input{flex:1;min-width:0}
 body.bigOpen #sifr,body.bigOpen #sifrPanel{display:none}
 @media (max-width:700px){#sifrPanel{right:12px;left:12px;width:auto;bottom:230px!important;height:60vh}.sifr-fox{width:84px}.s-base{width:74px}}
+@media (max-width:1100px){.tab{padding:8px 10px;font-size:16px}.logo{font-size:22px}}
 @media (max-width:700px){
-  header{padding:12px 14px;gap:10px}
-  main{padding:18px 14px}
+  header{padding:12px 14px;gap:10px;flex-wrap:wrap}
+  main{padding:18px 14px 140px}
   #mini{padding:10px 14px}
   #big .wrap{padding:16px 14px}
 }
@@ -961,7 +963,7 @@ const VIEWS = {
     h += '<section><div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Mes playlists</h2>' +
       (gLogged() ? '<span class="row"><button class="btn sm" data-act="gRefresh">Actualiser</button><button class="btn sm" data-act="gLogout">Se déconnecter</button></span>' : '') + '</div>';
     if (!S.settings.gClientId) h += '<div class="empty">Pour voir toutes tes playlists (même privées) et tes titres aimés, ajoute ton ID client Google dans <button class="btn sm ghost" data-act="tab" data-arg="settings">Réglages</button>.</div>';
-    else if (!gLogged()) h += '<div class="empty">Connecte ton compte Google pour afficher tes playlists YouTube Music. <button class="btn sm pri" data-act="gLogin">Se connecter avec Google</button></div>';
+    else if (!gLogged()) h += '<div class="empty">' + (G.was ? 'Ta session Google a expiré (elle dure une heure). Un clic suffit pour la renouveler.' : 'Connecte ton compte Google pour afficher tes playlists YouTube Music.') + ' <button class="btn sm pri" data-act="gLogin">' + (G.was ? 'Reconnexion rapide' : 'Se connecter avec Google') + '</button></div>';
     else if (m.mineLoading) h += '<div class="empty">Chargement de tes playlists…</div>';
     else h += m.mine.length ? '<div class="grid sm">' + m.mine.map((p) => '<button class="tile" data-act="plOpen" data-ref="' + ref(p) + '">' + thumb(p.art, p.liked ? '♥' : '♪') + '<span class="t">' + esc(p.title) + '</span><span class="muted small">' + (p.count != null ? p.count + ' titres' : esc(p.sub || '')) + '</span></button>').join('') + '</div>' : '<div class="empty">Aucune playlist trouvée sur ce compte.</div>';
     h += '</section>';
@@ -1185,7 +1187,7 @@ function drawViz(now) {
 
 /* ============ Actions ============ */
 const ACT = {
-  tab: (d) => { S.tab = d.arg; window.scrollTo(0, 0); render(); if (d.arg === 'twitch' && S.settings.twToken) twRefreshLive().then(() => S.tab === 'twitch' && render()); if (d.arg === 'music' && !S.music.files.length) restoreFolder(false); },
+  tab: (d) => { if (d.arg === 'ytmusic' && G.was && !gLogged()) gRequest(); S.tab = d.arg; window.scrollTo(0, 0); render(); if (d.arg === 'twitch' && S.settings.twToken) twRefreshLive().then(() => S.tab === 'twitch' && render()); if (d.arg === 'music' && !S.music.files.length) restoreFolder(false); },
   play: (d) => { const o = REG[d.ref]; if (o) playItem(o.item); },
   toggle: togglePlay, next: () => next(), prev, resume, stop: stopAll,
   skip: (d) => skip(Number(d.arg)),
@@ -1293,7 +1295,7 @@ document.addEventListener('change', async (e) => {
 });
 
 /* ============ YouTube Music (playlists) ============ */
-const G = { token: sessionStorage.getItem('adp.gtok') || '', exp: Number(sessionStorage.getItem('adp.gexp') || 0) };
+const G = { token: localStorage.getItem('adp.gtok') || '', exp: Number(localStorage.getItem('adp.gexp') || 0), was: localStorage.getItem('adp.gwas') === '1', hint: localStorage.getItem('adp.ghint') || '', client: null };
 const gLogged = () => G.token && Date.now() < G.exp;
 function parseYtList(s) {
   s = (s || '').trim();
@@ -1355,25 +1357,38 @@ function loadGIS() {
     const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = () => res(); s.onerror = () => rej(new Error('Chargement Google impossible')); document.head.appendChild(s);
   });
 }
+function gInitClient() {
+  if (G.client || !(window.google && google.accounts && google.accounts.oauth2) || !S.settings.gClientId) return G.client;
+  G.client = google.accounts.oauth2.initTokenClient({
+    client_id: S.settings.gClientId,
+    scope: 'https://www.googleapis.com/auth/youtube.readonly email',
+    callback: async (r) => {
+      if (!r || !r.access_token) { toast('Connexion Google annulée.'); return; }
+      G.token = r.access_token; G.exp = Date.now() + (Number(r.expires_in || 3600) - 60) * 1000; G.was = true;
+      localStorage.setItem('adp.gtok', G.token); localStorage.setItem('adp.gexp', G.exp); localStorage.setItem('adp.gwas', '1');
+      if (!G.hint) {
+        try { const u = await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + G.token } })).json(); if (u && u.email) { G.hint = u.email; localStorage.setItem('adp.ghint', u.email); } } catch (e) {}
+      }
+      loadMine();
+    },
+    error_callback: (e) => { if (!(e && e.type === 'popup_closed')) toast('Connexion Google impossible : ' + ((e && (e.message || e.type)) || 'erreur')); }
+  });
+  return G.client;
+}
+// Doit être appelé directement dans un clic (sinon le navigateur bloque la fenêtre Google)
+function gRequest() {
+  const c = gInitClient();
+  if (!c) return false;
+  const opt = { prompt: '' }; if (G.hint) opt.login_hint = G.hint;
+  c.requestAccessToken(opt);
+  return true;
+}
 async function gLogin() {
   if (!S.settings.gClientId) { toast('Colle d’abord ton ID client Google dans Réglages.'); return; }
-  try {
-    await loadGIS();
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: S.settings.gClientId,
-      scope: 'https://www.googleapis.com/auth/youtube.readonly',
-      callback: (r) => {
-        if (!r || !r.access_token) { toast('Connexion Google annulée.'); return; }
-        G.token = r.access_token; G.exp = Date.now() + (Number(r.expires_in || 3600) - 60) * 1000;
-        sessionStorage.setItem('adp.gtok', G.token); sessionStorage.setItem('adp.gexp', G.exp);
-        toast('Connecté à Google ✔'); loadMine();
-      },
-      error_callback: (e) => toast('Connexion Google impossible : ' + ((e && (e.message || e.type)) || 'erreur'))
-    });
-    client.requestAccessToken({ prompt: '' });
-  } catch (e) { toast(e.message); }
+  if (gRequest()) return;
+  try { await loadGIS(); gRequest(); } catch (e) { toast(e.message); }
 }
-function gLogout() { G.token = ''; G.exp = 0; sessionStorage.removeItem('adp.gtok'); sessionStorage.removeItem('adp.gexp'); S.ytm.mine = []; render(); }
+function gLogout() { G.token = ''; G.exp = 0; G.was = false; G.hint = ''; ['adp.gtok', 'adp.gexp', 'adp.gwas', 'adp.ghint'].forEach((k) => localStorage.removeItem(k)); S.ytm.mine = []; render(); }
 async function loadMine() {
   if (!gLogged()) return;
   S.ytm.mineLoading = true; render();
@@ -1750,6 +1765,7 @@ render();
 renderSifr();
 placeSifr();
 if (gLogged()) loadMine();
+else if (G.was && S.settings.gClientId) loadGIS().then(gInitClient).catch(() => {});
 seedPodcasts();
 refreshNews();
 setInterval(() => { if (S.fav.twitch.length && S.settings.twToken) twRefreshLive().then(() => { if (S.tab === 'twitch') render(); }); }, 120000);
