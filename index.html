@@ -314,11 +314,12 @@ const ICON = {
 };
 
 /* ============ État ============ */
-const TABS = [['home', 'Accueil'], ['music', 'Musique'], ['radios', 'Radios'], ['podcasts', 'Podcasts'], ['youtube', 'YouTube'], ['twitch', 'Twitch'], ['amazon', 'Amazon Music']];
+const TABS = [['home', 'Accueil'], ['ytmusic', 'YouTube Music'], ['music', 'Musique'], ['radios', 'Radios'], ['podcasts', 'Podcasts'], ['youtube', 'YouTube'], ['twitch', 'Twitch']];
 const S = {
   tab: 'home',
   settings: Object.assign({ ytKey: '', twClientId: '', twToken: '', intensity: 1 }, store.get('settings', {})),
-  fav: Object.assign({ radios: [], podcasts: [], ytChannels: [], twitch: [], amazon: [] }, store.get('fav', {})),
+  fav: Object.assign({ radios: [], podcasts: [], ytChannels: [], twitch: [], amazon: [], ytPlaylists: [] }, store.get('fav', {})),
+  ytm: { pl: null, items: [], loading: false, err: '', results: [], mine: [], mineLoading: false, dj: null },
   last: store.get('last', null),
   pos: store.get('pos', {}),
   music: { files: [], folderName: '', filter: '', loading: false, needsPermission: false },
@@ -878,10 +879,10 @@ const VIEWS = {
 
     const favs = [].concat(
       S.fav.radios.map((x) => ({ x, k: 'radio', l: 'R' })), S.fav.podcasts.map((x) => ({ x, k: 'podcast', l: 'P' })),
-      S.fav.ytChannels.map((x) => ({ x, k: 'ytchan', l: 'Y' })), S.fav.twitch.map((x) => ({ x, k: 'twitch', l: 'T' })), S.fav.amazon.map((x) => ({ x, k: 'amazon', l: 'A' })));
+      S.fav.ytChannels.map((x) => ({ x, k: 'ytchan', l: 'Y' })), S.fav.twitch.map((x) => ({ x, k: 'twitch', l: 'T' })), S.fav.ytPlaylists.map((x) => ({ x, k: 'ytpl', l: '♪' })));
     h += '<section><h2>Mes favoris</h2>';
     if (favs.length) {
-      const lbl = { radio: 'Radio', podcast: 'Podcast', ytchan: 'YouTube', twitch: 'Twitch', amazon: 'Amazon Music' };
+      const lbl = { radio: 'Radio', podcast: 'Podcast', ytchan: 'YouTube', twitch: 'Twitch', ytpl: 'Playlist YouTube Music' };
       h += '<div class="grid sm">' + favs.map((f) => '<button class="tile" data-act="openFav" data-ref="' + ref(f) + '">' + thumb(f.x.art, f.l) +
         '<span class="t">' + esc(f.x.title) + '</span><span class="muted small">' + lbl[f.k] + (f.k === 'twitch' && S.tw.live[f.x.id] ? ' · <span class="org">en direct</span>' : '') + '</span></button>').join('') + '</div>';
     } else h += '<div class="empty">Tes radios, podcasts, chaînes et playlists favoris s’afficheront ici. Utilise l’étoile ☆ dans chaque rubrique.</div>';
@@ -939,6 +940,41 @@ const VIEWS = {
     if (S.pod.results.length) h += '<section><h2>Résultats</h2><div class="grid sm">' + S.pod.results.map((p) => podTile(p)).join('') + '</div></section>';
     h += '<section><h2>Mes podcasts</h2>' + (S.fav.podcasts.length ? '<div class="grid sm">' + S.fav.podcasts.map((p) => podTile(p)).join('') + '</div>' : '<div class="empty">Cherche un podcast et ajoute-le avec l’étoile.</div>') + '</section>';
     return h;
+  },
+
+  ytmusic() {
+    const m = S.ytm;
+    let h = '<section><h2>YouTube Music</h2>';
+    if (V.kind === 'youtube') h += '<div id="ytSlot" class="slot" style="max-width:640px;margin-bottom:20px"></div>';
+    if (m.pl) {
+      const p = m.pl;
+      h += '<div class="row" style="margin-bottom:16px"><button class="btn" data-act="plBack">← Retour</button>' + thumb(p.art, '♪') + '<div style="flex:1;min-width:0"><h2 style="margin:0">' + esc(p.title) + '</h2><span class="muted small">' + esc(p.sub || '') + (m.items.length ? ' · ' + m.items.length + ' titres' : '') + '</span></div>' +
+        (m.items.length ? '<button class="btn pri" data-act="plPlay">' + ICON.play + ' Tout lire</button><button class="btn" data-act="plShuffle">' + ICON.shuffle + ' Aléatoire</button>' : '') +
+        (p.liked || p.dj ? '' : '<button class="round" data-act="favPl" aria-pressed="' + isFavPl(p.id) + '" aria-label="' + (isFavPl(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris') + '">' + (isFavPl(p.id) ? ICON.starOn : ICON.star) + '</button>') + '</div>';
+      if (m.loading) h += '<div class="empty">Chargement de la playlist…</div>';
+      else if (m.err) h += '<div class="empty err">' + esc(m.err) + '</div>';
+      else h += '<div class="list">' + m.items.map((v, i) => '<div class="item' + (S.current && S.current.kind === 'youtube' && S.current.id === v.id ? ' cur' : '') + '"><button class="round out" data-act="plItem" data-i="' + i + '" aria-label="Lire ' + esc(v.title) + '">' + ICON.play + '</button>' + thumb(v.art, '♪') + '<div class="grow"><div class="t">' + esc(v.title) + '</div><div class="s">' + esc(v.sub) + '</div></div></div>').join('') + '</div>';
+      return h + '</section>';
+    }
+    h += '<form class="inline" data-form="plLink" style="margin-bottom:10px"><label class="sr" for="pll">Lien de playlist</label><input id="pll" type="url" placeholder="Colle le lien d’une playlist YouTube ou YouTube Music (…list=…)"><button class="btn pri">Ouvrir</button></form>';
+    h += '<p class="small muted" style="margin:0 0 6px">Ta playlist doit être <b>publique</b> ou <b>non répertoriée</b>. Pour tes playlists privées, connecte-toi avec Google ci-dessous.</p></section>';
+    h += '<section><div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Mes playlists</h2>' +
+      (gLogged() ? '<span class="row"><button class="btn sm" data-act="gRefresh">Actualiser</button><button class="btn sm" data-act="gLogout">Se déconnecter</button></span>' : '') + '</div>';
+    if (!S.settings.gClientId) h += '<div class="empty">Pour voir toutes tes playlists (même privées) et tes titres aimés, ajoute ton ID client Google dans <button class="btn sm ghost" data-act="tab" data-arg="settings">Réglages</button>.</div>';
+    else if (!gLogged()) h += '<div class="empty">Connecte ton compte Google pour afficher tes playlists YouTube Music. <button class="btn sm pri" data-act="gLogin">Se connecter avec Google</button></div>';
+    else if (m.mineLoading) h += '<div class="empty">Chargement de tes playlists…</div>';
+    else h += m.mine.length ? '<div class="grid sm">' + m.mine.map((p) => '<button class="tile" data-act="plOpen" data-ref="' + ref(p) + '">' + thumb(p.art, p.liked ? '♥' : '♪') + '<span class="t">' + esc(p.title) + '</span><span class="muted small">' + (p.count != null ? p.count + ' titres' : esc(p.sub || '')) + '</span></button>').join('') + '</div>' : '<div class="empty">Aucune playlist trouvée sur ce compte.</div>';
+    h += '</section>';
+    if (m.dj) h += '<section><h2>Dernière playlist de Sifr</h2><button class="tile" data-act="plDj" style="max-width:260px">' + thumb('', '♫') + '<span class="t">' + esc(m.dj.title) + '</span><span class="muted small">' + m.dj.items.length + ' titres</span></button></section>';
+    if (S.fav.ytPlaylists.length) h += '<section><h2>Playlists enregistrées</h2><div class="grid sm">' + S.fav.ytPlaylists.map((p) => '<button class="tile" data-act="plOpen" data-ref="' + ref(p) + '">' + thumb(p.art, '♪') + '<span class="t">' + esc(p.title) + '</span><span class="muted small">' + esc(p.sub || '') + '</span></button>').join('') + '</div></section>';
+    h += '<section><h2>Chercher des playlists</h2>';
+    if (!S.settings.ytKey) h += '<div class="empty">Ajoute ta clé YouTube dans Réglages pour chercher des playlists.</div>';
+    else h += '<form class="inline" data-form="plSearch" role="search" style="margin-bottom:14px"><label class="sr" for="pls">Chercher une playlist</label><input id="pls" type="search" placeholder="Ex. : raï années 90, Cheb Hasni, chill soirée…"><button class="btn pri">Chercher</button></form>';
+    if (m.loading) h += '<div class="empty">Recherche…</div>';
+    if (m.err) h += '<div class="empty err">' + esc(m.err) + '</div>';
+    if (m.results.length) h += '<div class="grid sm">' + m.results.map((p) => '<button class="tile" data-act="plOpen" data-ref="' + ref(p) + '">' + thumb(p.art, '♪') + '<span class="t">' + esc(p.title) + '</span><span class="muted small">' + esc(p.sub) + '</span></button>').join('') + '</div>';
+    h += '<p class="small muted" style="margin-top:14px">Astuce : demande à Sifr « fais-moi une playlist raï pour ce soir », il la compose et la lance.</p>';
+    return h + '</section>';
   },
 
   youtube() {
@@ -1004,6 +1040,10 @@ const VIEWS = {
       '<form class="inline" data-form="twId"><label class="sr" for="ti">Client ID Twitch</label><input id="ti" type="password" autocomplete="off" placeholder="Colle ton Client ID Twitch"><button class="btn pri">Enregistrer</button></form>' +
       '<p class="small muted">Dans la console Twitch (Gérer → URL de redirection OAuth), cette adresse exacte doit être enregistrée :</p><p><code style="background:var(--bg2);padding:6px 10px;border-radius:8px;border:1px solid var(--line2);word-break:break-all">' + esc(redirectUri()) + '</code></p>' +
       '<div class="row">' + (st.twToken ? '<span class="org">● Connecté à Twitch</span><button class="btn sm" data-act="twLogout">Déconnecter</button>' : '<button class="btn sm pri" data-act="twLogin"' + (st.twClientId ? '' : ' disabled') + '>Se connecter à Twitch</button>') + '</div></section>';
+    h += '<section class="card"><h3 style="margin-bottom:10px">Compte Google (playlists YouTube Music)</h3><p class="small muted" style="margin-top:0">Permet d\u2019afficher tes playlists privées et tes titres aimés. Accès en lecture seule.</p>' + (st.gClientId ? '<p class="small">ID client enregistré : <b>' + esc(mask(st.gClientId)) + '</b></p>' : '') +
+      '<form class="inline" data-form="gId"><label class="sr" for="gid">ID client OAuth Google</label><input id="gid" type="password" autocomplete="off" placeholder="Colle ton ID client (…apps.googleusercontent.com)"><button class="btn pri">Enregistrer</button></form>' +
+      '<p class="small muted">Origine JavaScript autorisée à déclarer dans Google Cloud :</p><p><code style="background:var(--bg2);padding:6px 10px;border-radius:8px;border:1px solid var(--line2)">' + esc(location.origin) + '</code></p>' +
+      '<div class="row">' + (gLogged() ? '<span class="org">● Connecté à Google</span><button class="btn sm" data-act="gLogout">Déconnecter</button>' : '<button class="btn sm pri" data-act="gLogin"' + (st.gClientId ? '' : ' disabled') + '>Se connecter avec Google</button>') + '</div></section>';
     h += '<section class="card"><h3 style="margin-bottom:10px">Sifr · clé Gemini</h3><p class="small muted" style="margin-top:0">Donne la parole à Sifr. Ce que tu lui écris est envoyé à Google (Gemini) pour obtenir ses réponses.</p>' + (st.gemKey ? '<p class="small">Clé enregistrée : <b>' + esc(mask(st.gemKey)) + '</b>' + (st.gemModel ? ' · modèle <b>' + esc(st.gemModel) + '</b>' : '') + '</p>' : '') +
       '<form class="inline" data-form="gemKey"><label class="sr" for="gk">Clé API Gemini</label><input id="gk" type="password" autocomplete="off" placeholder="Colle ta clé Gemini"><button class="btn pri">Enregistrer</button></form>' +
       '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="gemTest"' + (st.gemKey ? '' : ' disabled') + '>Tester</button>' + (st.gemKey ? '<button class="btn sm" data-act="gemDel">Supprimer la clé</button>' : '') + '</div></section>';
@@ -1161,7 +1201,7 @@ const ACT = {
     else if (f.k === 'podcast') { S.tab = 'podcasts'; openPodcast(f.x); }
     else if (f.k === 'ytchan') { S.tab = 'youtube'; openChannel(f.x); }
     else if (f.k === 'twitch') playItem({ kind: 'twitch', id: f.x.id, title: f.x.title, art: f.x.art, sub: S.tw.live[f.x.id] ? S.tw.live[f.x.id].title : '' }).then(() => { S.tab = 'twitch'; render(); });
-    else if (f.k === 'amazon') window.open(f.x.url, '_blank', 'noopener');
+    else if (f.k === 'ytpl') openPlaylist(Object.assign({}, f.x));
   },
   pickFolder, restoreFolder: () => restoreFolder(true),
   playLocal: (d) => { const l = musicList().map(localItem); const i = Number(d.i); playItem(l[i], l, i); },
@@ -1185,6 +1225,14 @@ const ACT = {
   twAddId: (d) => twAdd(d.arg),
   twDel: (d) => { S.fav.twitch = S.fav.twitch.filter((x) => x.id !== d.arg); saveFav(); render(); },
   amzDel: (d) => { S.fav.amazon.splice(Number(d.i), 1); saveFav(); render(); },
+  plOpen: (d) => { const p = REG[d.ref]; if (p) openPlaylist(Object.assign({}, p)); },
+  plBack: () => { S.ytm.pl = null; S.ytm.err = ''; render(); },
+  plPlay: () => playList(S.ytm.items, false),
+  plShuffle: () => playList(S.ytm.items, true),
+  plItem: (d) => { const i = Number(d.i); playItem(S.ytm.items[i], S.ytm.items, i).then(render); },
+  plDj: () => { if (S.ytm.dj) { S.ytm.pl = { id: 'dj', title: S.ytm.dj.title, sub: 'Composée par Sifr', dj: true }; S.ytm.items = S.ytm.dj.items; S.ytm.err = ''; render(); } },
+  favPl: () => { const p = S.ytm.pl; if (!p) return; if (isFavPl(p.id)) S.fav.ytPlaylists = S.fav.ytPlaylists.filter((x) => x.id !== p.id); else S.fav.ytPlaylists.push({ id: p.id, title: p.title, sub: p.sub, art: p.art }); saveFav(); render(); },
+  gLogin: () => gLogin(), gLogout: () => gLogout(), gRefresh: () => loadMine(),
   exportFav: () => {
     const blob = new Blob([JSON.stringify({ app: 'A.Del Pulse', v: 1, date: new Date().toISOString(), fav: S.fav }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'adel-pulse-favoris.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1200,6 +1248,9 @@ const FORMS = {
   twId: (f) => { const v = f.querySelector('input').value.trim(); if (!v) return; S.settings.twClientId = v; S.settings.twToken = ''; saveSettings(); render(); toast('Client ID enregistré. Clique sur « Se connecter à Twitch ».'); },
   twAdd: (f) => twAdd(f.querySelector('input').value),
   twSearch: (f) => { const q = f.querySelector('input').value.trim(); if (q) twSearch(q); },
+  plLink: (f) => { const id = parseYtList(f.querySelector('input').value); if (!id) { toast('Lien de playlist non reconnu (il doit contenir « list= »).'); return; } openPlaylist({ id, title: '' }); },
+  plSearch: (f) => { const q = f.querySelector('input').value.trim(); if (q) searchPlaylists(q); },
+  gId: (f) => { const v = f.querySelector('input').value.trim(); if (!v) return; if (!/\.apps\.googleusercontent\.com$/.test(v)) toast('Attention : un ID client Google se termine par « .apps.googleusercontent.com ».'); S.settings.gClientId = v; saveSettings(); render(); },
   amzAdd: (f) => {
     const [n, u] = f.querySelectorAll('input'); const url = u.value.trim();
     if (!/^https:\/\/([a-z0-9-]+\.)*(amazon\.[a-z.]+|amzn\.[a-z.]+)\//i.test(url)) { toast('Colle un lien Amazon Music (https://music.amazon.fr/…).'); return; }
@@ -1229,7 +1280,7 @@ document.addEventListener('change', async (e) => {
   try {
     const j = JSON.parse(await file.text()); const inc = j.fav || {};
     let n = 0;
-    ['radios', 'podcasts', 'ytChannels', 'twitch', 'amazon'].forEach((k) => {
+    ['radios', 'podcasts', 'ytChannels', 'twitch', 'amazon', 'ytPlaylists'].forEach((k) => {
       (Array.isArray(inc[k]) ? inc[k] : []).forEach((x) => {
         if (!x || typeof x !== 'object' || typeof x.title !== 'string') return;
         const key = x.id || x.url; if (S.fav[k].some((y) => (y.id || y.url) === key)) return;
@@ -1241,8 +1292,135 @@ document.addEventListener('change', async (e) => {
   } catch (err) { toast('Fichier illisible.'); }
 });
 
+/* ============ YouTube Music (playlists) ============ */
+const G = { token: sessionStorage.getItem('adp.gtok') || '', exp: Number(sessionStorage.getItem('adp.gexp') || 0) };
+const gLogged = () => G.token && Date.now() < G.exp;
+function parseYtList(s) {
+  s = (s || '').trim();
+  try { const u = new URL(s); const l = u.searchParams.get('list'); if (l) return l; } catch (e) {}
+  return /^(PL|OLAK5uy_|UU|LL|FL|RD|LM)[\w-]{2,}$/.test(s) ? s : '';
+}
+async function ytCall(path, params, auth) {
+  if (auth && gLogged()) {
+    const u = new URL('https://www.googleapis.com/youtube/v3/' + path);
+    Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
+    const r = await fetch(u, { headers: { Authorization: 'Bearer ' + G.token } });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { gLogout(); throw new Error('Session Google expirée : reconnecte-toi.'); }
+    if (!r.ok) throw new Error((j.error && j.error.message) || 'Erreur YouTube');
+    return j;
+  }
+  return yt(path, params);
+}
+const plMeta = (p) => ({ id: p.id, title: decodeHtml(p.snippet.title), sub: decodeHtml(p.snippet.channelTitle || ''), art: ((p.snippet.thumbnails || {}).medium || (p.snippet.thumbnails || {}).default || {}).url, count: p.contentDetails ? p.contentDetails.itemCount : undefined });
+async function playlistInfo(id) {
+  const j = await ytCall('playlists', { part: 'snippet,contentDetails', id }, true);
+  return j.items && j.items[0] ? plMeta(j.items[0]) : { id, title: 'Playlist YouTube', sub: '' };
+}
+async function playlistItems(id) {
+  let out = [], page = '';
+  for (let n = 0; n < 4; n++) {
+    const p = { part: 'snippet', playlistId: id, maxResults: 50 }; if (page) p.pageToken = page;
+    const j = await ytCall('playlistItems', p, true);
+    (j.items || []).forEach((it) => {
+      const sn = it.snippet; const vid = sn.resourceId && sn.resourceId.videoId;
+      if (!vid || /^(Private video|Deleted video|Vidéo privée|Vidéo supprimée)$/i.test(sn.title)) return;
+      const v = mapVid(sn, vid); v.sub = decodeHtml(sn.videoOwnerChannelTitle || '').replace(/ - Topic$/, '');
+      out.push(v);
+    });
+    page = j.nextPageToken; if (!page) break;
+  }
+  return out;
+}
+async function openPlaylist(meta) {
+  S.tab = 'ytmusic';
+  S.ytm.pl = meta; S.ytm.items = []; S.ytm.loading = true; S.ytm.err = ''; render(); window.scrollTo(0, 0);
+  try {
+    if (!meta.title || meta.title === 'Playlist YouTube') Object.assign(meta, await playlistInfo(meta.id));
+    S.ytm.items = await playlistItems(meta.id);
+    if (!S.ytm.items.length) S.ytm.err = 'Cette playlist est vide, ou privée. Rends-la « non répertoriée » sur YouTube, ou connecte-toi avec Google.';
+  } catch (e) { S.ytm.err = e.message; }
+  S.ytm.loading = false; render();
+}
+function playList(items, shuffle) {
+  if (!items.length) return;
+  let list = items.slice();
+  if (shuffle) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  S.shuffle = false;
+  playItem(list[0], list, 0).then(render);
+}
+function loadGIS() {
+  return new Promise((res, rej) => {
+    if (window.google && google.accounts && google.accounts.oauth2) return res();
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = () => res(); s.onerror = () => rej(new Error('Chargement Google impossible')); document.head.appendChild(s);
+  });
+}
+async function gLogin() {
+  if (!S.settings.gClientId) { toast('Colle d’abord ton ID client Google dans Réglages.'); return; }
+  try {
+    await loadGIS();
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: S.settings.gClientId,
+      scope: 'https://www.googleapis.com/auth/youtube.readonly',
+      callback: (r) => {
+        if (!r || !r.access_token) { toast('Connexion Google annulée.'); return; }
+        G.token = r.access_token; G.exp = Date.now() + (Number(r.expires_in || 3600) - 60) * 1000;
+        sessionStorage.setItem('adp.gtok', G.token); sessionStorage.setItem('adp.gexp', G.exp);
+        toast('Connecté à Google ✔'); loadMine();
+      },
+      error_callback: (e) => toast('Connexion Google impossible : ' + ((e && (e.message || e.type)) || 'erreur'))
+    });
+    client.requestAccessToken({ prompt: '' });
+  } catch (e) { toast(e.message); }
+}
+function gLogout() { G.token = ''; G.exp = 0; sessionStorage.removeItem('adp.gtok'); sessionStorage.removeItem('adp.gexp'); S.ytm.mine = []; render(); }
+async function loadMine() {
+  if (!gLogged()) return;
+  S.ytm.mineLoading = true; render();
+  try {
+    const mine = [];
+    try {
+      const ch = await ytCall('channels', { part: 'contentDetails', mine: true }, true);
+      const likes = ch.items && ch.items[0] && ch.items[0].contentDetails.relatedPlaylists.likes;
+      if (likes) mine.push({ id: likes, title: 'Mes titres aimés', sub: 'J’aime sur YouTube et YouTube Music', liked: true });
+    } catch (e) {}
+    let page = '';
+    for (let n = 0; n < 3; n++) {
+      const p = { part: 'snippet,contentDetails', mine: true, maxResults: 50 }; if (page) p.pageToken = page;
+      const j = await ytCall('playlists', p, true);
+      (j.items || []).forEach((x) => mine.push(plMeta(x)));
+      page = j.nextPageToken; if (!page) break;
+    }
+    S.ytm.mine = mine;
+  } catch (e) { toast(e.message); }
+  S.ytm.mineLoading = false; render();
+}
+async function searchPlaylists(q) {
+  S.ytm.loading = true; S.ytm.err = ''; S.ytm.results = []; S.ytm.pl = null; render();
+  try {
+    const j = await yt('search', { part: 'snippet', type: 'playlist', maxResults: 12, q, regionCode: 'FR' });
+    S.ytm.results = (j.items || []).map((it) => ({ id: it.id.playlistId, title: decodeHtml(it.snippet.title), sub: decodeHtml(it.snippet.channelTitle || ''), art: ((it.snippet.thumbnails || {}).medium || {}).url }));
+  } catch (e) { S.ytm.err = e.message; }
+  S.ytm.loading = false; render();
+}
+async function djPlaylist(title, tracks) {
+  const found = [], missing = [];
+  for (const t of tracks.slice(0, 12)) {
+    const q = [t.artiste, t.titre].filter(Boolean).join(' ');
+    try {
+      const j = await yt('search', { part: 'snippet', type: 'video', maxResults: 1, q, videoCategoryId: '10' });
+      const it = j.items && j.items[0];
+      if (it) { const v = mapVid(it.snippet, it.id.videoId); found.push(v); if (found.length === 1) await playItem(v, found.slice(), 0); else S.queue = found.slice(); }
+      else missing.push(q);
+    } catch (e) { missing.push(q); if (/Quota/i.test(e.message)) break; }
+  }
+  if (found.length) { S.queue = found; S.ytm.dj = { title: title || 'Playlist de Sifr', items: found }; renderMini(); }
+  return { found, missing };
+}
+const isFavPl = (id) => S.fav.ytPlaylists.some((p) => p.id === id);
+
 /* ============ Sifr (assistant IA) ============ */
-const SF = { open: false, msgs: store.get('sifrLog', []), hist: [], busy: false, voice: store.get('sifrVoice', false), last: { radios: [], pods: [], vids: [] } };
+const SF = { open: false, msgs: store.get('sifrLog', []), hist: [], busy: false, voice: store.get('sifrVoice', false), last: { radios: [], pods: [], vids: [], pls: [] } };
 const GEM = 'https://generativelanguage.googleapis.com/v1beta/';
 function sifrMd(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\n)[*-] /g, '$1• '); }
 function renderSifr() {
@@ -1254,7 +1432,7 @@ function renderSifr() {
   SF.msgs.forEach((m, mi) => {
     h += '<div class="msg ' + (m.r === 'u' ? 'u' : 's') + (m.err ? ' err' : '') + '">' + sifrMd(m.t || '');
     (m.cards || []).forEach((c, ci) => {
-      h += '<div class="scard"><span>' + esc(c.title) + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</span><button class="btn sm pri" data-act="sifrCard" data-m="' + mi + '" data-c="' + ci + '">' + (c.kind === 'pod' ? 'Ouvrir' : 'Lancer') + '</button></div>';
+      h += '<div class="scard"><span>' + esc(c.title) + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</span><button class="btn sm pri" data-act="sifrCard" data-m="' + mi + '" data-c="' + ci + '">' + (c.kind === 'pod' || c.kind === 'pl' ? 'Ouvrir' : 'Lancer') + '</button></div>';
     });
     h += '</div>';
   });
@@ -1376,6 +1554,9 @@ const SIFR_TOOLS = [
   T('twitch_en_direct', 'Indique lesquels des streamers favoris d’Adel sont en direct sur Twitch.'),
   T('regarder_twitch', 'Ouvre le live Twitch d’une chaîne.', { chaine: STR('Identifiant de la chaîne Twitch') }, ['chaine']),
   T('commande_lecteur', 'Contrôle la lecture en cours.', { action: STR('Action', ['pause', 'reprendre', 'suivant', 'precedent', 'stop']) }, ['action']),
+  T('rechercher_playlists', 'Cherche des playlists YouTube / YouTube Music (albums, best of, ambiances). Affiche les résultats avec un bouton Ouvrir.', { requete: STR('Recherche, ex. « raï années 90 », « Cheb Hasni best of »') }, ['requete']),
+  T('jouer_playlist', 'Lance une playlist : soit un numéro de la dernière recherche de playlists, soit le nom d\u2019une playlist d\u2019Adel (enregistrée ou de son compte Google).', { index: INT('Numéro dans la dernière recherche de playlists'), nom: STR('Nom d\u2019une playlist d\u2019Adel') }),
+  T('creer_playlist_dj', 'Compose et lance une playlist de vrais morceaux connus (8 à 12) selon l\u2019humeur ou le style demandé. Chaque morceau est cherché sur YouTube puis mis en file d\u2019attente.', { titre: STR('Nom de la playlist, ex. « Raï du soir »'), morceaux: { type: 'ARRAY', description: 'Liste des morceaux', items: { type: 'OBJECT', properties: { artiste: STR('Artiste'), titre: STR('Titre du morceau') }, required: ['artiste', 'titre'] } } }, ['titre', 'morceaux']),
   T('infos_appli', 'Donne ce qui est en cours de lecture et les favoris d’Adel (radios, podcasts, chaînes, streamers).')
 ];
 function sifrSystem() {
@@ -1386,6 +1567,7 @@ function sifrSystem() {
     'Langue : français par défaut. Si Adel t’écrit en arabe, réponds en arabe ; en anglais, réponds en anglais.',
     'Ton rôle : proposer des idées de musique, d’artistes, de chansons, de radios, de podcasts (Adel aime l’histoire et la culture), de vidéos et de lives, puis les lancer avec tes outils. Tu peux aussi simplement discuter.',
     'Règles : n’affirme jamais qu’une radio, un podcast ou une vidéo existe sans l’avoir trouvé(e) avec un outil. Quand tu cites des chansons ou des artistes de mémoire, présente-les comme des suggestions et propose de les chercher. Si Adel demande « mets-moi… », agis directement : cherche puis lance le meilleur résultat. Après un outil, résume en une phrase ce que tu as fait. Ne propose jamais de téléchargement illégal ni de convertir YouTube en MP3.',
+    'Pour une demande de playlist selon une humeur ou un style (« fais-moi une playlist… », « mets-moi du raï pour ce soir »), choisis 8 à 12 vrais morceaux connus et appelle creer_playlist_dj. Pour une playlist existante (album, best of), utilise rechercher_playlists puis jouer_playlist. Adel a YouTube Premium Lite : il peut y avoir des pubs sur la musique.',
     'Si un outil renvoie une erreur (clé manquante, dossier non chargé…), explique simplement quoi faire dans l’appli.',
     'Contexte : nous sommes le ' + new Date().toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' }) + '. ' + (c ? 'En cours : ' + (KIND[c.kind] || '') + ' « ' + c.title + ' »' + (c.sub ? ' (' + c.sub + ')' : '') + (S.playing ? '' : ' (en pause)') + '.' : 'Rien en cours de lecture.')
   ].join('\n');
@@ -1458,12 +1640,38 @@ async function sifrTool(name, a) {
         else if ((ac === 'pause' && S.playing) || (ac === 'reprendre' && !S.playing)) togglePlay();
         return { data: { fait: ac } };
       }
+      case 'rechercher_playlists': {
+        if (!S.settings.ytKey) return { data: { erreur: 'clé YouTube absente des Réglages' } };
+        const j = await yt('search', { part: 'snippet', type: 'playlist', maxResults: 5, q: a.requete || '', regionCode: 'FR' });
+        const list = (j.items || []).map((it) => ({ id: it.id.playlistId, title: decodeHtml(it.snippet.title), sub: decodeHtml(it.snippet.channelTitle || ''), art: ((it.snippet.thumbnails || {}).medium || {}).url }));
+        SF.last.pls = list;
+        if (!list.length) return { data: { resultat: 'aucune playlist trouvée' } };
+        return { data: { playlists: list.map((p, i) => ({ numero: i + 1, titre: p.title, auteur: p.sub })) }, cards: list.map((p) => ({ kind: 'pl', title: p.title, sub: p.sub, item: p })) };
+      }
+      case 'jouer_playlist': {
+        let p = null;
+        if (a.nom) { const n = String(a.nom).toLowerCase(); p = S.fav.ytPlaylists.concat(S.ytm.mine).find((x) => x.title.toLowerCase().includes(n)); }
+        if (!p && a.index && SF.last.pls && SF.last.pls.length) p = pick(SF.last.pls, a.index);
+        if (!p) return { data: { erreur: 'playlist introuvable', playlists_d_adel: S.fav.ytPlaylists.concat(S.ytm.mine).map((x) => x.title) } };
+        const items = await playlistItems(p.id);
+        if (!items.length) return { data: { erreur: 'playlist vide ou privée' } };
+        S.ytm.pl = Object.assign({}, p); S.ytm.items = items;
+        await playItem(items[0], items, 0); return { data: { lance: p.title, titres: items.length } };
+      }
+      case 'creer_playlist_dj': {
+        if (!S.settings.ytKey) return { data: { erreur: 'clé YouTube absente des Réglages' } };
+        const tracks = Array.isArray(a.morceaux) ? a.morceaux : [];
+        if (!tracks.length) return { data: { erreur: 'aucun morceau fourni' } };
+        const r = await djPlaylist(a.titre, tracks);
+        if (!r.found.length) return { data: { erreur: 'aucun morceau trouvé sur YouTube', introuvables: r.missing } };
+        return { data: { lancee: a.titre, morceaux_trouves: r.found.map((v) => v.title), introuvables: r.missing }, cards: [{ kind: 'play', title: a.titre || 'Playlist de Sifr', sub: r.found.length + ' titres · en lecture', item: r.found[0] }] };
+      }
       case 'infos_appli': {
         const c = S.current;
         return { data: {
           en_cours: c ? { type: KIND[c.kind], titre: c.title, details: c.sub || '', en_pause: !S.playing } : null,
           radios_favorites: S.fav.radios.map((x) => x.title), podcasts_favoris: S.fav.podcasts.map((x) => x.title),
-          chaines_youtube: S.fav.ytChannels.map((x) => x.title), streamers_twitch: S.fav.twitch.map((x) => x.title),
+          chaines_youtube: S.fav.ytChannels.map((x) => x.title), streamers_twitch: S.fav.twitch.map((x) => x.title), playlists: S.fav.ytPlaylists.concat(S.ytm.mine).map((x) => x.title), connecte_google: gLogged(),
           dossier_musique: S.music.files.length ? S.music.files.length + ' morceaux chargés' : 'non chargé',
           youtube_disponible: !!S.settings.ytKey, twitch_connecte: !!S.settings.twToken } };
       }
@@ -1522,6 +1730,7 @@ Object.assign(ACT, {
   sifrCard: (d) => {
     const m = SF.msgs[Number(d.m)], c = m && m.cards && m.cards[Number(d.c)]; if (!c) return;
     if (c.kind === 'pod') { S.tab = 'podcasts'; openPodcast(c.item); window.scrollTo(0, 0); }
+    else if (c.kind === 'pl') openPlaylist(Object.assign({}, c.item));
     else playItem(c.item).then(() => { if (c.item.kind === 'youtube' || c.item.kind === 'twitch') { S.tab = c.item.kind; render(); } });
   },
   gemTest: async () => {
@@ -1540,6 +1749,7 @@ twHandleRedirect();
 render();
 renderSifr();
 placeSifr();
+if (gLogged()) loadMine();
 seedPodcasts();
 refreshNews();
 setInterval(() => { if (S.fav.twitch.length && S.settings.twToken) twRefreshLive().then(() => { if (S.tab === 'twitch') render(); }); }, 120000);
