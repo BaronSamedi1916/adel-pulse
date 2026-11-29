@@ -41,7 +41,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 0;min-width:0}
 .iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt2);display:inline-flex;align-items:center;justify-content:center}
 .iconbtn.on{border-color:var(--red);color:var(--red)}
 
-main{max-width:1360px;margin:0 auto;padding:28px max(32px, calc(170px - (100vw - 1360px) / 2)) 150px 32px;display:flex;flex-direction:column;gap:36px}
+main{max-width:1360px;margin:0 auto;padding:28px max(32px, calc(170px - max(0px, (100vw - 1360px) / 2))) 150px 32px;display:flex;flex-direction:column;gap:36px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
 .glowcard{border-color:var(--line2);box-shadow:0 0 0 1px rgba(255,46,76,.15),0 0 40px rgba(255,46,76,.12)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
@@ -958,12 +958,12 @@ const VIEWS = {
   ytmusic() {
     const m = S.ytm;
     let h = '<section><h2>YouTube Music</h2>';
-    if (V.kind === 'youtube') h += '<div id="ytSlot" class="slot" style="max-width:640px;margin-bottom:20px"></div>';
+    if (V.kind === 'youtube') h += '<div id="ytSlot" class="slot" style="max-width:820px;margin-bottom:20px"></div>';
     if (m.pl) {
       const p = m.pl;
-      h += '<div class="row" style="margin-bottom:16px"><button class="btn" data-act="plBack">← Retour</button>' + thumb(p.art, '♪') + '<div style="flex:1;min-width:0"><h2 style="margin:0">' + esc(p.title) + '</h2><span class="muted small">' + esc(p.sub || '') + (m.items.length ? ' · ' + m.items.length + (m.items.length > 1 ? ' titres' : ' titre') : '') + '</span></div>' +
-        (m.items.length ? '<button class="btn pri" data-act="plPlay">' + ICON.play + ' Tout lire</button><button class="btn" data-act="plShuffle">' + ICON.shuffle + ' Aléatoire</button>' : '') +
-        (p.liked || p.dj ? '' : '<button class="round" data-act="favPl" aria-pressed="' + isFavPl(p.id) + '" aria-label="' + (isFavPl(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris') + '">' + (isFavPl(p.id) ? ICON.starOn : ICON.star) + '</button>') + '</div>';
+      h += '<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button class="btn" data-act="plBack">← Retour</button>' + thumb(p.art, '♪') + '<div style="flex:1;min-width:0"><h2 style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.title) + '</h2><span class="muted small">' + esc(p.sub || '') + (m.items.length ? ' · ' + m.items.length + (m.items.length > 1 ? ' titres' : ' titre') : '') + '</span></div></div>' +
+        '<div class="row" style="margin-bottom:16px">' + (m.items.length ? '<button class="btn pri" data-act="plPlay">' + ICON.play + ' Tout lire</button><button class="btn" data-act="plShuffle">' + ICON.shuffle + ' Aléatoire</button>' : '') +
+        (p.liked || p.dj ? '' : '<button class="btn" data-act="favPl" aria-pressed="' + isFavPl(p.id) + '">' + (isFavPl(p.id) ? ICON.starOn + ' Enregistrée' : ICON.star + ' Enregistrer') + '</button>') + '</div>';
       if (m.loading) h += '<div class="empty">Chargement de la playlist…</div>';
       else if (m.err) h += '<div class="empty err">' + esc(m.err) + '</div>';
       else h += '<div class="list">' + m.items.map((v, i) => '<div class="item' + (S.current && S.current.kind === 'youtube' && S.current.id === v.id ? ' cur' : '') + '"><button class="round out" data-act="plItem" data-i="' + i + '" aria-label="Lire ' + esc(v.title) + '">' + ICON.play + '</button>' + thumb(v.art, '♪') + '<div class="grow"><div class="t">' + esc(v.title) + '</div><div class="s">' + esc(v.sub) + '</div></div></div>').join('') + '</div>';
