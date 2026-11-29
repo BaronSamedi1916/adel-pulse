@@ -1299,6 +1299,8 @@ async function gemFetch(path, body) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const m = (j.error && j.error.message) || ('Erreur ' + r.status);
+    if (/prepayment|prepay/i.test(m)) throw new Error('Google bloque Gemini : ce projet demande des crédits prépayés. Utilise une clé du projet gratuit (sans facturation) ou achète des crédits dans AI Studio → Billing.');
+    if (/billing|free tier|quota/i.test(m) && r.status === 429) throw new Error('Quota Gemini atteint pour le moment (offre gratuite limitée). Réessaie dans un moment.');
     if (r.status === 429) throw new Error('Quota Gemini atteint pour le moment, réessaie un peu plus tard.');
     if (r.status === 400 && /API key/i.test(m)) throw new Error('Clé Gemini refusée : vérifie-la dans Réglages.');
     if (r.status === 404) { S.settings.gemModel = ''; saveSettings(); }
