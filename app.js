@@ -228,6 +228,7 @@ function sizeYtmList() {
   l.style.height = window.innerWidth > 1000 && v ? Math.max(280, v.offsetHeight) + 'px' : '60vh';
 }
 function afterRender() {
+  fillInfo();
   const l = document.getElementById('ytmList'); if (!l) return;
   sizeYtmList();
   if (S.ytm.listScroll != null) l.scrollTop = S.ytm.listScroll;
@@ -722,7 +723,8 @@ const VIEWS = {
       if (m.loading) h += '<div class="empty">Chargement de la playlist…</div>';
       else if (m.err) h += '<div class="empty err">' + esc(m.err) + '</div>';
       else h += m.items.map((v, i) => '<div class="item' + (S.current && S.current.kind === 'youtube' && S.current.id === v.id ? ' cur' : '') + '"><button class="ytm-pick" data-act="plItem" data-i="' + i + '" aria-label="Lire ' + esc(v.title) + '"><span class="num">' + (i + 1) + '</span>' + thumb(v.art, '♪') + '<span class="grow"><span class="t">' + esc(v.title) + '</span><span class="s">' + esc(v.sub) + '</span></span></button><button class="round sm" data-act="qAdd" data-ref="' + ref({ item: v }) + '" aria-label="Ajouter à la file" title="Ajouter à la file">' + ICON.plus + '</button></div>').join('');
-      h += '</div>' + (m.items.length > 1 ? '<div class="ytm-nav"><button class="btn" data-act="plPrevT" aria-label="Titre précédent">' + ICON.prev + ' Précédent</button>' + (pos ? '<span class="muted small" style="min-width:64px;text-align:center">' + pos + '</span>' : '') + '<button class="btn" data-act="plNextT" aria-label="Titre suivant">Suivant ' + ICON.next + '</button></div>' : '') + '</aside></div>';
+      h += '</div>' + (m.items.length > 1 ? '<div class="ytm-nav"><button class="btn" data-act="plPrevT" aria-label="Titre précédent">' + ICON.prev + ' Précédent</button>' + (pos ? '<span class="muted small" style="min-width:64px;text-align:center">' + pos + '</span>' : '') + '<button class="btn" data-act="plNextT" aria-label="Titre suivant">Suivant ' + ICON.next + '</button></div>' : '') + '</aside></div>' +
+        '<div class="ytm-info"><div class="card info-artist" id="infoArtist" aria-live="polite">' + infoArtistHTML() + '</div><div class="card info-side" id="infoSide">' + infoSideHTML() + '</div></div>';
       return h + '</section>';
     }
     if (V.kind === 'youtube') h += '<div id="ytSlot" class="slot" style="max-width:820px;margin-bottom:20px"></div>';
@@ -803,6 +805,9 @@ const VIEWS = {
     const st = S.settings;
     const mask = (k) => k ? k.slice(0, 4) + '••••' + k.slice(-3) : '';
     let h = '<section><h2>Réglages</h2><p class="muted" style="margin-top:0">Tes clés restent uniquement dans ce navigateur, sur cet appareil. Elles ne sont envoyées qu’à YouTube et Twitch.</p></section>';
+    h += '<section class="card"><h3 style="margin-bottom:10px">Infos sous la vidéo</h3><p class="small muted" style="margin-top:0">Météo actuelle : <b>' + esc(meteoCity().name) + '</b> · Actus : <b>' + esc(st.newsTopic || 'World of Warcraft') + '</b></p>' +
+      '<form class="inline" data-form="meteoCity" style="margin-bottom:8px"><label class="sr" for="mc">Ville météo</label><input id="mc" type="text" placeholder="Ville pour la météo (ex. Brest)"><button class="btn">Changer</button></form>' +
+      '<form class="inline" data-form="newsTopic"><label class="sr" for="nt">Sujet des actus</label><input id="nt" type="text" placeholder="Sujet des actus (ex. World of Warcraft, actualité France…)"><button class="btn">Changer</button></form></section>';
     h += '<section class="card"><h3 style="margin-bottom:10px">Clé YouTube</h3>' + (st.ytKey ? '<p class="small">Clé enregistrée : <b>' + esc(mask(st.ytKey)) + '</b></p>' : '') +
       '<form class="inline" data-form="ytKey"><label class="sr" for="yk">Clé API YouTube</label><input id="yk" type="password" autocomplete="off" placeholder="Colle ta clé (commence par AIza…)"><button class="btn pri">Enregistrer</button></form>' +
       '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="ytTest"' + (st.ytKey ? '' : ' disabled') + '>Tester la clé</button>' + (st.ytKey ? '<button class="btn sm" data-act="ytKeyDel">Supprimer la clé</button>' : '') + '</div></section>';
@@ -1013,6 +1018,7 @@ const ACT = {
   qDel: (d) => { const i = Number(d.i); if (i === S.qi || !S.queue[i]) return; S.queue.splice(i, 1); if (i < S.qi) S.qi--; refreshQueueUI(); },
   qClear: () => { S.queue = S.queue.slice(0, S.qi + 1); refreshQueueUI(); toast('La suite de la file est vidée.'); },
   pipOpen: () => openPip(),
+  infoTab: (d) => { S.settings.infoTab = d.arg; saveSettings(); refreshInfo(); fillInfo(); },
   plPrevT: () => { if (S.current && S.current.kind === 'youtube' && S.queue.length > 1) prev(); else if (S.ytm.items.length) playItem(S.ytm.items[0], S.ytm.items, 0).then(render); },
   plNextT: () => { if (S.current && S.current.kind === 'youtube' && S.queue.length > 1) next(); else if (S.ytm.items.length) playItem(S.ytm.items[0], S.ytm.items, 0).then(render); },
   plShuffle: () => playList(S.ytm.items, true),
@@ -1026,6 +1032,13 @@ const ACT = {
   }
 };
 const FORMS = {
+  wikiSearch: (f) => { const v = f.querySelector('input').value.trim(); if (!v || !S.current) return; INFO.manual = { forId: S.current.id, name: v }; refreshInfo(); fillInfo(); },
+  newsTopic: (f) => { const v = f.querySelector('input').value.trim(); S.settings.newsTopic = v || 'World of Warcraft'; saveSettings(); INFO.news = null; store.set('newsCache', null); render(); toast('Sujet des actus : ' + S.settings.newsTopic); },
+  meteoCity: async (f) => { const v = f.querySelector('input').value.trim(); if (!v) return;
+    try { const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=' + encodeURIComponent(v)); const j = await r.json(); const g = j.results && j.results[0];
+      if (!g) { toast('Ville introuvable.'); return; }
+      S.settings.meteo = { name: g.name + (g.country ? ', ' + g.country : ''), lat: g.latitude, lon: g.longitude }; saveSettings(); INFO.meteo = null; render(); toast('Météo réglée sur ' + S.settings.meteo.name);
+    } catch (e) { toast('Recherche de ville impossible pour le moment.'); } },
   musicFilter: (f) => { S.music.filter = f.querySelector('input').value; render(); },
   radioSearch: (f) => { const q = f.querySelector('input').value.trim(); if (q) loadRadios('« ' + q + ' »', 'name=' + enc(q)); },
   podSearch: (f) => { const q = f.querySelector('input').value.trim(); if (q) searchPodcasts(q); },
@@ -1571,6 +1584,103 @@ Object.assign(FORMS, {
   sifr: (f) => { const i = f.querySelector('input'); const v = i.value; i.value = ''; sifrSend(v); },
   gemKey: (f) => { const v = f.querySelector('input').value.trim(); if (!v) return; S.settings.gemKey = v; S.settings.gemModel = ''; S.settings.gemModels = []; saveSettings(); render(); renderSifr(); toast('Clé Gemini enregistrée. Clique sur « Tester » pour vérifier.'); }
 });
+
+/* ============ Infos sous la vidéo : artiste (Wikipédia) + météo / actus ============ */
+const INFO = { wiki: {}, wikiBusy: {}, meteo: null, meteoAt: 0, meteoBusy: false, news: store.get('newsCache', null), newsBusy: false, manual: {} };
+function artistOf(it) {
+  if (!it || (it.kind !== 'youtube' && it.kind !== 'local')) return '';
+  const clean = (s) => String(s || '').replace(/\s*[\(\[].*?[\)\]]/g, '').replace(/\s+(ft\.?|feat\.?|featuring)\s.*$/i, '').trim();
+  const t = String(it.title || '');
+  const m = t.match(/^(.+?)\s+[-–—|]\s+.+$/);
+  if (m) return clean(m[1]);
+  const sub = String(it.sub || '').replace(/VEVO$/i, '').replace(/\s*-\s*Topic$/i, '').replace(/\b(official|officiel|music|musique|tv)\b/ig, '').trim();
+  if (it.kind === 'youtube' && sub) return clean(sub.replace(/([a-zà-ÿ])([A-Z])/g, '$1 $2'));
+  return '';
+}
+const MUSIC_RE = /chant|groupe|musici|rappeu|rap\b|DJ|compositeu|artiste|interpr|singer|band|musician|rapper|producer|duo|songwriter|vocalist|raï|orchestre/i;
+async function wikiLookup(name) {
+  for (const lang of ['fr', 'en']) {
+    const u = 'https://' + lang + '.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=4&srsearch=' + encodeURIComponent(name);
+    const r = await fetch(u); if (!r.ok) continue;
+    const j = await r.json(); const hits = (j.query && j.query.search) || [];
+    for (const hit of hits.slice(0, 3)) {
+      const sr = await fetch('https://' + lang + '.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(hit.title.replace(/ /g, '_')));
+      if (!sr.ok) continue;
+      const s = await sr.json();
+      if (s.type === 'disambiguation' || !s.extract) continue;
+      if (!MUSIC_RE.test(s.extract + ' ' + (s.description || ''))) continue;
+      return { title: s.title, desc: s.description || '', extract: s.extract, img: s.thumbnail && s.thumbnail.source, url: s.content_urls && s.content_urls.desktop && s.content_urls.desktop.page, lang };
+    }
+  }
+  return null;
+}
+function infoArtistHTML() {
+  const name = INFO.manual.forId && S.current && INFO.manual.forId === S.current.id ? INFO.manual.name : artistOf(S.current);
+  const form = '<form class="inline wiki-f" data-form="wikiSearch"><label class="sr" for="wkq">Chercher un artiste sur Wikipédia</label><input id="wkq" type="text" placeholder="Pas le bon ? Tape le nom de l’artiste" value="' + esc(name) + '"><button class="btn sm">Chercher</button></form>';
+  if (!S.current) return '<h3>L’artiste</h3><p class="muted small">Lance un titre : son histoire s’affichera ici.</p>';
+  if (!name) return '<h3>L’artiste</h3><p class="muted small">Je n’ai pas reconnu l’artiste de ce titre.</p>' + form;
+  const w = INFO.wiki[name.toLowerCase()];
+  if (w === undefined) return '<h3>' + esc(name) + '</h3><p class="muted small">Recherche sur Wikipédia…</p>';
+  if (w === null) return '<h3>' + esc(name) + '</h3><p class="muted small">Pas de page Wikipédia trouvée pour cet artiste.</p>' + form;
+  return '<div class="wiki-h">' + (safeUrl(w.img) ? '<img src="' + esc(w.img) + '" alt="">' : '') + '<div><h3>' + esc(w.title) + '</h3>' + (w.desc ? '<div class="muted small">' + esc(w.desc) + '</div>' : '') + '</div></div>' +
+    '<p class="wiki-x">' + esc(w.extract) + '</p><div class="row wiki-foot">' + (safeUrl(w.url) ? '<a class="btn sm" href="' + esc(w.url) + '" target="_blank" rel="noopener noreferrer">Lire la suite sur Wikipédia' + (w.lang === 'en' ? ' (anglais)' : '') + '</a>' : '') + '<span class="muted small">Source : Wikipédia, licence CC BY-SA</span></div>' + form;
+}
+const WMO = { 0: ['☀️', 'Ciel dégagé'], 1: ['🌤️', 'Plutôt dégagé'], 2: ['⛅', 'Nuageux par endroits'], 3: ['☁️', 'Couvert'], 45: ['🌫️', 'Brouillard'], 48: ['🌫️', 'Brouillard givrant'], 51: ['🌦️', 'Bruine légère'], 53: ['🌦️', 'Bruine'], 55: ['🌧️', 'Bruine forte'], 61: ['🌧️', 'Pluie faible'], 63: ['🌧️', 'Pluie'], 65: ['🌧️', 'Forte pluie'], 66: ['🌧️', 'Pluie verglaçante'], 67: ['🌧️', 'Pluie verglaçante'], 71: ['🌨️', 'Neige faible'], 73: ['🌨️', 'Neige'], 75: ['❄️', 'Forte neige'], 77: ['🌨️', 'Grains de neige'], 80: ['🌦️', 'Averses'], 81: ['🌧️', 'Averses'], 82: ['⛈️', 'Fortes averses'], 85: ['🌨️', 'Averses de neige'], 86: ['❄️', 'Averses de neige'], 95: ['⛈️', 'Orage'], 96: ['⛈️', 'Orage et grêle'], 99: ['⛈️', 'Orage et grêle'] };
+const wmo = (c) => WMO[c] || ['🌡️', ''];
+function meteoCity() { return S.settings.meteo || { name: 'Brest', lat: 48.3904, lon: -4.4861 }; }
+function infoSideHTML() {
+  const tab = S.settings.infoTab === 'actu' ? 'actu' : 'meteo';
+  let h = '<div class="info-tabs" role="tablist"><button class="chip' + (tab === 'meteo' ? ' on' : '') + '" role="tab" aria-selected="' + (tab === 'meteo') + '" data-act="infoTab" data-arg="meteo">Météo</button><button class="chip' + (tab === 'actu' ? ' on' : '') + '" role="tab" aria-selected="' + (tab === 'actu') + '" data-act="infoTab" data-arg="actu">Actus · ' + esc(S.settings.newsTopic || 'World of Warcraft') + '</button></div>';
+  if (tab === 'meteo') {
+    const m = INFO.meteo, city = meteoCity();
+    if (!m) return h + '<p class="muted small">Météo de ' + esc(city.name) + ' en cours de chargement…</p>';
+    if (m.err) return h + '<p class="muted small">Météo indisponible pour le moment.</p>';
+    const c = m.current, d = m.daily, [ic, lab] = wmo(c.weather_code);
+    h += '<div class="meteo-now"><span class="meteo-ic" aria-hidden="true">' + ic + '</span><div><div class="meteo-t">' + Math.round(c.temperature_2m) + '°</div><div class="small">' + esc(lab) + ' · ressenti ' + Math.round(c.apparent_temperature) + '° · vent ' + Math.round(c.wind_speed_10m) + ' km/h</div><div class="muted small">' + esc(city.name) + '</div></div></div><div class="meteo-days">';
+    for (let i = 1; i < Math.min(4, d.time.length); i++) {
+      const day = new Date(d.time[i] + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short' });
+      h += '<div class="meteo-d"><span class="muted small">' + esc(day) + '</span><span aria-hidden="true">' + wmo(d.weather_code[i])[0] + '</span><span class="small"><b>' + Math.round(d.temperature_2m_max[i]) + '°</b> / ' + Math.round(d.temperature_2m_min[i]) + '°</span></div>';
+    }
+    return h + '</div>';
+  }
+  if (!S.settings.ytKey) return h + '<p class="muted small">Les actus passent par ta clé YouTube : ajoute-la dans Réglages.</p>';
+  const n = INFO.news;
+  if (!n || n.topic !== (S.settings.newsTopic || 'World of Warcraft')) return h + '<p class="muted small">Chargement des dernières vidéos…</p>';
+  if (n.err) return h + '<p class="muted small">' + esc(n.err) + '</p>';
+  if (!n.items.length) return h + '<p class="muted small">Rien de nouveau ces 7 derniers jours.</p>';
+  return h + '<div class="news">' + n.items.map((v) => '<div class="news-i"><button class="news-p" data-act="play" data-ref="' + ref({ item: v }) + '">' + (safeUrl(v.art) ? '<img src="' + esc(v.art) + '" alt="" loading="lazy">' : '') + '<span class="grow"><span class="t">' + esc(v.title) + '</span><span class="s">' + esc(v.sub) + ' · ' + fmtDate(v.date) + '</span></span></button><button class="round sm" data-act="qAdd" data-ref="' + ref({ item: v }) + '" aria-label="Ajouter à la file">' + ICON.plus + '</button></div>').join('') + '</div>';
+}
+function refreshInfo() {
+  const a = document.getElementById('infoArtist'), b = document.getElementById('infoSide');
+  if (a) a.innerHTML = infoArtistHTML();
+  if (b) b.innerHTML = infoSideHTML();
+}
+function fillInfo() {
+  if (!document.getElementById('infoArtist')) return;
+  const name = INFO.manual.forId && S.current && INFO.manual.forId === S.current.id ? INFO.manual.name : artistOf(S.current);
+  const k = name && name.toLowerCase();
+  if (k && INFO.wiki[k] === undefined && !INFO.wikiBusy[k]) {
+    INFO.wikiBusy[k] = true;
+    wikiLookup(name).then((w) => { INFO.wiki[k] = w; }).catch(() => { INFO.wiki[k] = null; }).finally(() => { INFO.wikiBusy[k] = false; refreshInfo(); });
+  }
+  const tab = S.settings.infoTab === 'actu' ? 'actu' : 'meteo';
+  if (tab === 'meteo' && !INFO.meteoBusy && (!INFO.meteo || Date.now() - INFO.meteoAt > 20 * 60 * 1000)) {
+    INFO.meteoBusy = true; const c = meteoCity();
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=' + c.lat + '&longitude=' + c.lon + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4')
+      .then((r) => r.ok ? r.json() : Promise.reject(new Error('meteo')))
+      .then((j) => { INFO.meteo = j; INFO.meteoAt = Date.now(); })
+      .catch(() => { INFO.meteo = { err: true }; INFO.meteoAt = Date.now() - 15 * 60 * 1000; })
+      .finally(() => { INFO.meteoBusy = false; refreshInfo(); });
+  }
+  const topic = S.settings.newsTopic || 'World of Warcraft';
+  if (tab === 'actu' && S.settings.ytKey && !INFO.newsBusy && (!INFO.news || INFO.news.topic !== topic || Date.now() - INFO.news.at > 3 * 3600 * 1000)) {
+    INFO.newsBusy = true;
+    yt('search', { part: 'snippet', q: topic, type: 'video', order: 'date', relevanceLanguage: 'fr', maxResults: 8, publishedAfter: new Date(Date.now() - 7 * 864e5).toISOString() })
+      .then((j) => { INFO.news = { topic, at: Date.now(), items: (j.items || []).filter((x) => x.id && x.id.videoId).map((x) => ({ kind: 'youtube', id: x.id.videoId, title: decodeHtml(x.snippet.title), sub: decodeHtml(x.snippet.channelTitle), art: x.snippet.thumbnails && x.snippet.thumbnails.medium && x.snippet.thumbnails.medium.url, date: x.snippet.publishedAt })) }; store.set('newsCache', INFO.news); })
+      .catch((e) => { INFO.news = { topic, at: Date.now() - 2.5 * 3600 * 1000, err: e.message || 'Actus indisponibles', items: [] }; })
+      .finally(() => { INFO.newsBusy = false; refreshInfo(); });
+  }
+}
 
 /* ============ File d'attente ============ */
 function queueAdd(item) {
