@@ -542,7 +542,7 @@ async function playItem(item, queue, idx) {
   }
   setMediaSession();
   renderMini(); renderBig();
-  if (S.tab === 'home' || S.tab === 'music' || S.tab === 'podcasts' || S.tab === 'radios') render();
+  if (S.tab === 'home' || S.tab === 'music' || S.tab === 'podcasts' || S.tab === 'radios' || S.tab === 'ytmusic') render();
 }
 function togglePlay() {
   if (!S.current && S.last) return resume();
@@ -560,6 +560,7 @@ function next(auto) {
 }
 function prev() {
   if (A.active && A.active.currentTime > 5) { A.active.currentTime = 0; return; }
+  if (V.kind === 'youtube' && V.ytp && V.ytp.getCurrentTime && V.ytp.getCurrentTime() > 5) { V.ytp.seekTo(0, true); return; }
   if (!S.queue.length) return;
   const i = Math.max(0, S.qi - 1);
   playItem(S.queue[i], S.queue, i);
@@ -961,7 +962,10 @@ const VIEWS = {
     if (V.kind === 'youtube') h += '<div id="ytSlot" class="slot" style="max-width:820px;margin-bottom:20px"></div>';
     if (m.pl) {
       const p = m.pl;
-      h += '<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button class="btn" data-act="plBack">← Retour</button>' + thumb(p.art, '♪') + '<div style="flex:1;min-width:0"><h2 style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.title) + '</h2><span class="muted small">' + esc(p.sub || '') + (m.items.length ? ' · ' + m.items.length + (m.items.length > 1 ? ' titres' : ' titre') : '') + '</span></div></div>' +
+      h += '<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button class="btn" data-act="plBack">← Retour</button>' + thumb(p.art, '♪') + '<div style="flex:1;min-width:0"><h2 style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.title) + '</h2><span class="muted small">' + esc(p.sub || '') + (m.items.length ? ' · ' + m.items.length + (m.items.length > 1 ? ' titres' : ' titre') : '') + '</span></div>' +
+        (m.items.length > 1 ? '<div class="row" style="flex:none;gap:8px"><button class="btn" data-act="plPrevT" aria-label="Titre précédent">' + ICON.prev + ' Précédent</button>' +
+          (S.current && S.current.kind === 'youtube' && S.queue.length > 1 ? '<span class="muted small" style="min-width:56px;text-align:center">' + (S.qi + 1) + ' / ' + S.queue.length + '</span>' : '') +
+          '<button class="btn" data-act="plNextT" aria-label="Titre suivant">Suivant ' + ICON.next + '</button></div>' : '') + '</div>' +
         '<div class="row" style="margin-bottom:16px">' + (m.items.length ? '<button class="btn pri" data-act="plPlay">' + ICON.play + ' Tout lire</button><button class="btn" data-act="plShuffle">' + ICON.shuffle + ' Aléatoire</button>' : '') +
         (p.liked || p.dj ? '' : '<button class="btn" data-act="favPl" aria-pressed="' + isFavPl(p.id) + '">' + (isFavPl(p.id) ? ICON.starOn + ' Enregistrée' : ICON.star + ' Enregistrer') + '</button>') + '</div>';
       if (m.loading) h += '<div class="empty">Chargement de la playlist…</div>';
@@ -1243,6 +1247,8 @@ const ACT = {
   plOpen: (d) => { const p = REG[d.ref]; if (p) openPlaylist(Object.assign({}, p)); },
   plBack: () => { S.ytm.pl = null; S.ytm.err = ''; render(); },
   plPlay: () => playList(S.ytm.items, false),
+  plPrevT: () => { if (S.current && S.current.kind === 'youtube' && S.queue.length > 1) prev(); else if (S.ytm.items.length) playItem(S.ytm.items[0], S.ytm.items, 0).then(render); },
+  plNextT: () => { if (S.current && S.current.kind === 'youtube' && S.queue.length > 1) next(); else if (S.ytm.items.length) playItem(S.ytm.items[0], S.ytm.items, 0).then(render); },
   plShuffle: () => playList(S.ytm.items, true),
   plItem: (d) => { const i = Number(d.i); playItem(S.ytm.items[i], S.ytm.items, i).then(render); },
   plDj: () => { if (S.ytm.dj) { S.ytm.pl = { id: 'dj', title: S.ytm.dj.title, sub: 'Composée par Sifr', dj: true }; S.ytm.items = S.ytm.dj.items; S.ytm.err = ''; render(); } },
