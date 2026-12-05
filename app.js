@@ -21,6 +21,7 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
 }
 const ICON = {
+  eq: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="4" x2="5" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="19" y1="4" x2="19" y2="20"/><circle cx="5" cy="14" r="2.2" fill="currentColor"/><circle cx="12" cy="8" r="2.2" fill="currentColor"/><circle cx="19" cy="16" r="2.2" fill="currentColor"/></svg>',
   plus: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
   queue: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="15" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="11" y2="18"/><polygon points="16 14 22 17.5 16 21 16 14" fill="currentColor"/></svg>',
   pip: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="8" height="7" rx="1" fill="currentColor"/></svg>',
@@ -41,7 +42,7 @@ const ICON = {
 };
 
 /* ============ État ============ */
-const TABS = [['home', 'Accueil'], ['ytmusic', 'YouTube Music'], ['music', 'Musique'], ['radios', 'Radios'], ['podcasts', 'Podcasts'], ['youtube', 'YouTube'], ['twitch', 'Twitch']];
+const TABS = [['home', 'Accueil'], ['ytmusic', 'YouTube Music'], ['music', 'Musique'], ['radios', 'Radios'], ['podcasts', 'Podcasts'], ['youtube', 'YouTube'], ['twitch', 'Twitch'], ['videos', 'Mes vidéos'], ['streaming', 'Streaming']];
 const S = {
   tab: 'home',
   settings: Object.assign({ ytKey: '', twClientId: '', twToken: '', intensity: 1 }, store.get('settings', {})),
@@ -125,7 +126,11 @@ function ensureCtx() {
     const src = A.ctx.createMediaElementSource(A.el);
     A.an = A.ctx.createAnalyser(); A.an.fftSize = 256; A.an.smoothingTimeConstant = 0.78;
     A.data = new Uint8Array(A.an.frequencyBinCount);
-    src.connect(A.an); A.an.connect(A.ctx.destination);
+    A.pre = A.ctx.createGain();
+    A.eq = EQ_BANDS.map((b) => { const f = A.ctx.createBiquadFilter(); f.type = b.t; f.frequency.value = b.f; if (b.t === 'peaking') f.Q.value = 1.1; return f; });
+    src.connect(A.pre); let last = A.pre; A.eq.forEach((f) => { last.connect(f); last = f; }); last.connect(A.an);
+    A.an.connect(A.ctx.destination);
+    applyEq();
   } catch (e) { A.ctx = null; A.an = null; }
 }
 function stopAudio() {
@@ -262,6 +267,7 @@ window.addEventListener('resize', syncDock);
 
 /* ============ Lecture ============ */
 async function playItem(item, queue, idx) {
+  filmPause();
   if (queue) { S.queue = queue; S.qi = idx; } else { S.queue = []; S.qi = -1; }
   S.current = item;
   S.last = Object.assign({}, item, { pos: 0 });
@@ -610,12 +616,44 @@ function render() {
   $('#tabs').innerHTML = TABS.map(([k, l]) => '<button class="tab' + (S.tab === k ? ' on' : '') + '" data-act="tab" data-arg="' + k + '"' + (S.tab === k ? ' aria-current="page"' : '') + '>' + l + '</button>').join('');
   $('#setbtn').classList.toggle('on', S.tab === 'settings');
   $('#view').innerHTML = (VIEWS[S.tab] || VIEWS.home)();
+  const fs = document.getElementById('filmSlot'); if (fs) fs.appendChild(F.video);
   renderMini();
   requestAnimationFrame(syncDock);
   requestAnimationFrame(afterRender);
 }
 
 const VIEWS = {
+  videos() {
+    const m = S.films;
+    let h = '<section><h2>Mes vidéos</h2><div class="row" style="margin-bottom:16px">' +
+      '<button class="btn pri" data-act="pickFilms">' + (m.files.length ? 'Changer de dossier' : 'Choisir mon dossier Vidéos') + '</button>' +
+      (m.needsPermission ? '<button class="btn ghost" data-act="restoreFilms">Rouvrir « ' + esc(m.folderName) + ' »</button>' : '') +
+      '<button class="btn" data-act="eqToggle">' + ICON.eq + ' Égaliseur</button></div>';
+    if (F.cur) {
+      h += '<div class="film-stage"><div id="filmSlot" class="film-slot"></div><div class="film-bar"><div style="flex:1;min-width:0"><div class="t">' + esc(F.cur.name) + '</div><div class="muted small">' + esc(F.cur.folder || m.folderName) + ' · ' + esc(F.cur.ext.toUpperCase()) + '</div></div>' +
+        '<label class="btn sm" style="cursor:pointer">Charger des sous-titres<input type="file" accept=".srt,.vtt" data-input="filmSub" hidden></label><button class="btn sm" data-act="closeFilm">Fermer</button></div>' +
+        '<div id="filmMsg" class="film-msg' + (F.err ? ' err' : '') + '">' + esc(F.err || 'Double-clic sur l\u2019image pour le plein écran. Les sous-titres .srt du même nom sont chargés tout seuls.') + '</div></div>';
+    }
+    if (m.loading) return h + '<div class="empty">Lecture du dossier « ' + esc(m.folderName) + ' »…</div></section>';
+    if (!m.files.length) return h + '<div class="empty">Choisis le dossier où sont tes films et vidéos : l\u2019appli les liste, sous-dossiers compris. Tout reste sur ton PC, rien n\u2019est envoyé sur internet.<br>Lisibles ici : MP4, WebM, la plupart des MKV et MOV. Les AVI (DivX), WMV et les pistes son AC3/DTS passent mieux dans VLC.' + (m.needsPermission ? '<br>Ton dossier « ' + esc(m.folderName) + ' » est mémorisé : clique sur « Rouvrir ».' : '') + '</div></section>';
+    const list = filmList();
+    h += '<form class="inline" data-form="filmFilter" style="margin-bottom:14px" role="search"><label class="sr" for="ff">Filtrer</label><input id="ff" type="search" placeholder="Chercher un film, une série, un dossier…" value="' + esc(m.filter) + '"></form>';
+    h += '<p class="muted small">' + list.length + ' vidéo' + (list.length > 1 ? 's' : '') + ' · dossier « ' + esc(m.folderName) + ' »</p><div class="list">';
+    h += list.slice(0, 500).map((x, i) => { const p = filmPos[x.path];
+      return '<div class="item' + (F.cur && F.cur.path === x.path ? ' cur' : '') + '"><button class="round out" data-act="playFilm" data-i="' + i + '" aria-label="Regarder ' + esc(x.name) + '">' + ICON.play + '</button><div class="grow"><div class="t">' + esc(x.name) + '</div><div class="s">' + esc(x.folder || '—') + ' · ' + esc(x.ext.toUpperCase()) + (p > 30 ? ' · <span class="org">reprise à ' + fmt(p) + '</span>' : '') + (RISKY_EXT.test(x.path) ? ' · <span class="muted">souvent illisible ici (VLC)</span>' : '') + (S.films.subs[baseOf(x.path)] ? ' · sous-titres' : '') + '</div></div></div>'; }).join('');
+    if (list.length > 500) h += '<p class="muted small">… et ' + (list.length - 500) + ' autres : utilise la recherche.</p>';
+    return h + '</div></section>';
+  },
+  streaming() {
+    const edit = !!S.streamEdit, list = streamList();
+    let h = '<section><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Streaming</h2><button class="btn sm" data-act="streamEdit">' + (edit ? 'Terminé' : 'Modifier') + '</button></div>' +
+      '<p class="muted" style="margin-top:0">Ces services protègent leurs vidéos et refusent de s\u2019afficher dans une autre appli : chaque tuile ouvre le site officiel dans un nouvel onglet, avec ton compte déjà connecté.</p><div class="stiles">';
+    h += list.map((s, i) => { let dom = ''; try { dom = new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) {}
+      return '<div class="stile-w"><a class="stile" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" style="--h:' + hueOf(s.name) + '"><span class="stile-l" aria-hidden="true">' + esc(s.name.charAt(0).toUpperCase()) + '</span><span class="stile-n">' + esc(s.name) + '</span><span class="stile-d">' + esc(dom) + '</span></a>' + (edit ? '<button class="round sm stile-x" data-act="streamDel" data-i="' + i + '" aria-label="Retirer ' + esc(s.name) + '">' + ICON.x + '</button>' : '') + '</div>'; }).join('');
+    h += '</div>';
+    if (edit) h += '<form class="inline" data-form="streamAdd" style="margin-top:18px"><label class="sr" for="sn">Nom</label><input id="sn" type="text" placeholder="Nom (ex. Molotov)" style="flex:1 1 160px"><label class="sr" for="su">Adresse</label><input id="su" type="url" placeholder="https://…"><button class="btn pri">Ajouter</button></form><div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="streamReset">Revenir à la liste d\u2019origine</button></div>';
+    return h + '</section>';
+  },
   home() {
     const c = S.current || S.last;
     let h = '<section><h2>Reprendre l’écoute</h2>';
@@ -861,6 +899,7 @@ function renderMini() {
     (c.kind === 'podcast' ? '<button class="round" data-act="skip" data-arg="30" aria-label="Avancer de 30 secondes">' + ICON.fwd + '</button>' : '') +
     (audio ? '<button class="btn sm ghost" data-act="openBig">' + ICON.up + ' Agrandir</button>' : '<button class="btn sm ghost" data-act="dockGo">Voir</button>') +
     '<button class="btn sm" data-act="qToggle" aria-expanded="' + $('#queuePanel').classList.contains('show') + '" title="File d\u2019attente">' + ICON.queue + ' File' + (S.queue.length - S.qi - 1 > 0 ? ' (' + (S.queue.length - S.qi - 1) + ')' : '') + '</button>' +
+    '<button class="round" data-act="eqToggle" aria-label="Égaliseur" title="Égaliseur" aria-expanded="' + $('#eqPanel').classList.contains('show') + '">' + ICON.eq + '</button>' +
     ('documentPictureInPicture' in window ? '<button class="round" data-act="pipOpen" aria-label="Mini-lecteur flottant" title="Mini-lecteur flottant">' + ICON.pip + '</button>' : '') +
     '<button class="round" data-act="stop" aria-label="Arrêter">' + ICON.x + '</button>';
   const r = $('#miniRange'); if (r) r.addEventListener('input', (e) => seekTo(e.target.value));
@@ -869,6 +908,7 @@ function renderMini() {
   placeSifr();
   updatePip();
   if ($('#queuePanel').classList.contains('show')) renderQueue();
+  const en = $('#eqNote'); if (en) en.textContent = eqNote();
 }
 function updatePlayUI() {
   document.body.classList.toggle('isPlaying', !!S.playing);
@@ -967,7 +1007,7 @@ function drawViz(now) {
 
 /* ============ Actions ============ */
 const ACT = {
-  tab: (d) => { if (d.arg === 'ytmusic' && G.was && !gLogged()) gRequest(); if (d.arg === 'ytmusic' || d.arg === 'youtube') ensureYT().catch(() => {}); S.tab = d.arg; window.scrollTo(0, 0); render(); if (d.arg === 'twitch' && S.settings.twToken) twRefreshLive().then(() => S.tab === 'twitch' && render()); if (d.arg === 'music' && !S.music.files.length) restoreFolder(false); },
+  tab: (d) => { if (d.arg === 'ytmusic' && G.was && !gLogged()) gRequest(); if (d.arg === 'ytmusic' || d.arg === 'youtube') ensureYT().catch(() => {}); S.tab = d.arg; window.scrollTo(0, 0); render(); if (d.arg === 'twitch' && S.settings.twToken) twRefreshLive().then(() => S.tab === 'twitch' && render()); if (d.arg === 'music' && !S.music.files.length) restoreFolder(false); if (d.arg === 'videos' && !S.films.files.length) restoreFilms(false); },
   play: (d) => { const o = REG[d.ref]; if (o) playItem(o.item); },
   toggle: togglePlay, next: () => next(), prev, resume, stop: stopAll,
   skip: (d) => skip(Number(d.arg)),
@@ -1018,6 +1058,12 @@ const ACT = {
   qDel: (d) => { const i = Number(d.i); if (i === S.qi || !S.queue[i]) return; S.queue.splice(i, 1); if (i < S.qi) S.qi--; refreshQueueUI(); },
   qClear: () => { S.queue = S.queue.slice(0, S.qi + 1); refreshQueueUI(); toast('La suite de la file est vidée.'); },
   pipOpen: () => openPip(),
+  eqToggle: () => eqToggle(),
+  eqPreset: (d) => { const p = EQ_PRESETS.find((x) => x[0] === d.arg); if (!p) return; const e = eqState(); e.g = p[2].slice(); e.preset = p[0]; e.on = true; saveSettings(); applyEq(); renderEq(); },
+  pickFilms, restoreFilms: () => restoreFilms(true), playFilm: (d) => playFilm(Number(d.i)), closeFilm,
+  streamEdit: () => { S.streamEdit = !S.streamEdit; render(); },
+  streamDel: (d) => { const l = streamList().slice(); l.splice(Number(d.i), 1); S.settings.streams = l; saveSettings(); render(); },
+  streamReset: () => { delete S.settings.streams; saveSettings(); render(); },
   infoTab: (d) => { S.settings.infoTab = d.arg; saveSettings(); refreshInfo(); fillInfo(); },
   plPrevT: () => { if (S.current && S.current.kind === 'youtube' && S.queue.length > 1) prev(); else if (S.ytm.items.length) playItem(S.ytm.items[0], S.ytm.items, 0).then(render); },
   plNextT: () => { if (S.current && S.current.kind === 'youtube' && S.queue.length > 1) next(); else if (S.ytm.items.length) playItem(S.ytm.items[0], S.ytm.items, 0).then(render); },
@@ -1032,6 +1078,10 @@ const ACT = {
   }
 };
 const FORMS = {
+  filmFilter: () => {},
+  streamAdd: (f) => { const n = $('#sn').value.trim(), u = $('#su').value.trim();
+    if (!n || !safeUrl(u) || !/^https:\/\//i.test(u)) { toast('Donne un nom et une adresse qui commence par https://'); return; }
+    const l = streamList().slice(); l.push({ name: n.slice(0, 40), url: u }); S.settings.streams = l; saveSettings(); render(); },
   wikiSearch: (f) => { const v = f.querySelector('input').value.trim(); if (!v || !S.current) return; INFO.manual = { forId: S.current.id, name: v }; refreshInfo(); fillInfo(); },
   newsTopic: (f) => { const v = f.querySelector('input').value.trim(); S.settings.newsTopic = v || 'World of Warcraft'; saveSettings(); INFO.news = null; store.set('newsCache', null); render(); toast('Sujet des actus : ' + S.settings.newsTopic); },
   meteoCity: async (f) => { const v = f.querySelector('input').value.trim(); if (!v) return;
@@ -1067,6 +1117,12 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('input', (e) => {
   if (e.target.dataset.input === 'intensity') { S.settings.intensity = Number(e.target.value); saveSettings(); }
+  if (e.target.dataset.input === 'eqBand') { const i = Number(e.target.dataset.i), v = Number(e.target.value), q = eqState(); q.g[i] = v; q.preset = ''; saveSettings(); applyEq(); const l = $('#eqV' + i); if (l) l.textContent = (v > 0 ? '+' : '') + v + ' dB'; document.querySelectorAll('#eqPanel .eq-pre .chip').forEach((c) => c.classList.remove('on')); drawEqCurve(); }
+  if (e.target.id === 'ff') {
+    S.films.filter = e.target.value;
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => { render(); const i = $('#ff'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300);
+  }
   if (e.target.id === 'mf') {
     S.music.filter = e.target.value;
     clearTimeout(filterTimer);
@@ -1075,6 +1131,8 @@ document.addEventListener('input', (e) => {
 });
 let filterTimer;
 document.addEventListener('change', async (e) => {
+  if (e.target.dataset.input === 'eqOn') { eqState().on = e.target.checked; saveSettings(); applyEq(); drawEqCurve(); return; }
+  if (e.target.dataset.input === 'filmSub') { const f = e.target.files[0]; if (f) { await setFilmSubs(f); toast('Sous-titres chargés.'); } return; }
   if (e.target.dataset.input !== 'importFav') return;
   const file = e.target.files[0]; if (!file) return;
   try {
@@ -1585,6 +1643,183 @@ Object.assign(FORMS, {
   gemKey: (f) => { const v = f.querySelector('input').value.trim(); if (!v) return; S.settings.gemKey = v; S.settings.gemModel = ''; S.settings.gemModels = []; saveSettings(); render(); renderSifr(); toast('Clé Gemini enregistrée. Clique sur « Tester » pour vérifier.'); }
 });
 
+/* ============ Égaliseur ============ */
+const EQ_BANDS = [{ f: 60, t: 'lowshelf', l: 'Basses', s: '60 Hz' }, { f: 250, t: 'peaking', l: 'Bas-médiums', s: '250 Hz' }, { f: 1000, t: 'peaking', l: 'Médiums', s: '1 kHz' }, { f: 4000, t: 'peaking', l: 'Haut-médiums', s: '4 kHz' }, { f: 12000, t: 'highshelf', l: 'Aigus', s: '12 kHz' }];
+const EQ_PRESETS = [['plat', 'Plat', [0, 0, 0, 0, 0]], ['basses', 'Basses +', [6, 2, 0, 0, 0]], ['bassesmax', 'Basses ++', [10, 5, 0, -1, 1]], ['voix', 'Voix / dialogues', [-2, -1, 3, 4, 1]], ['aigus', 'Aigus +', [0, 0, 0, 3, 6]], ['rai', 'Raï / Chaâbi', [3, 1, 2, 4, 2]], ['soiree', 'Soirée', [6, 2, -2, 2, 5]], ['nuit', 'Nuit (doux)', [-4, -2, 2, 3, 0]]];
+function eqState() { if (!S.settings.eq || !Array.isArray(S.settings.eq.g) || S.settings.eq.g.length !== EQ_BANDS.length) S.settings.eq = { on: true, g: [0, 0, 0, 0, 0], preset: 'plat' }; return S.settings.eq; }
+function applyEq() {
+  if (!A.eq) return;
+  const e = eqState(), t = A.ctx.currentTime;
+  A.eq.forEach((f, i) => f.gain.setTargetAtTime(e.on ? e.g[i] : 0, t, 0.02));
+  const boost = e.on ? Math.max(0, ...e.g) : 0;
+  A.pre.gain.setTargetAtTime(Math.pow(10, -boost * 0.6 / 20), t, 0.02);
+}
+function eqNote() {
+  const c = S.current;
+  if (F.cur && !F.video.paused) return 'Actif sur le film en cours.';
+  if (!c) return 'Agit sur ta musique, tes films et les radios compatibles.';
+  if (c.kind === 'youtube' || c.kind === 'twitch') return 'YouTube et Twitch ne laissent pas modifier leur son : l\u2019égaliseur n\u2019agit pas sur cette source.';
+  if (A.decorative) return 'Cette radio refuse l\u2019analyse du son : l\u2019égaliseur n\u2019agit pas sur elle.';
+  return 'Actif sur « ' + c.title + ' ».';
+}
+function renderEq() {
+  const p = $('#eqPanel'); if (!p.classList.contains('show')) return;
+  const e = eqState();
+  $('#eqBody').innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><label class="eq-sw"><input type="checkbox" data-input="eqOn"' + (e.on ? ' checked' : '') + '> Égaliseur activé</label><span class="muted small" id="eqNote">' + esc(eqNote()) + '</span></div>' +
+    '<canvas id="eqCurve" width="720" height="150" aria-hidden="true"></canvas>' +
+    '<div class="eq-bands">' + EQ_BANDS.map((b, i) => '<div class="eq-b"><span class="eq-v" id="eqV' + i + '">' + (e.g[i] > 0 ? '+' : '') + e.g[i] + ' dB</span><input type="range" class="eq-r" min="-12" max="12" step="1" value="' + e.g[i] + '" data-input="eqBand" data-i="' + i + '" aria-label="' + b.l + ' ' + b.s + '"><b>' + b.l + '</b><span class="muted small">' + b.s + '</span></div>').join('') + '</div>' +
+    '<div class="eq-pre">' + EQ_PRESETS.map(([k, l]) => '<button class="chip' + (e.preset === k ? ' on' : '') + '" data-act="eqPreset" data-arg="' + k + '">' + l + '</button>').join('') + '</div>';
+  drawEqCurve();
+}
+function drawEqCurve() {
+  const cv = $('#eqCurve'); if (!cv) return;
+  const g = cv.getContext && cv.getContext('2d'); if (!g) return;
+  const W = cv.width, H = cv.height, N = 200, e = eqState();
+  const freqs = new Float32Array(N); for (let i = 0; i < N; i++) freqs[i] = 20 * Math.pow(1000, i / (N - 1));
+  const tot = new Float32Array(N);
+  if (e.on) {
+    if (!drawEqCurve.f) { try { const oc = new OfflineAudioContext(1, 128, 44100); drawEqCurve.f = EQ_BANDS.map((b) => { const f = oc.createBiquadFilter(); f.type = b.t; f.frequency.value = b.f; if (b.t === 'peaking') f.Q.value = 1.1; return f; }); } catch (err) { drawEqCurve.f = []; } }
+    const mag = new Float32Array(N), ph = new Float32Array(N);
+    drawEqCurve.f.forEach((f, k) => { f.gain.value = e.g[k]; f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < N; i++) tot[i] += 20 * Math.log10(mag[i] || 1e-6); });
+  }
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1;
+  [-12, -6, 0, 6, 12].forEach((db) => { const y = H / 2 - db / 14 * (H / 2); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); });
+  const grad = g.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, '#FF2E4C'); grad.addColorStop(1, '#FF8A1F');
+  g.beginPath();
+  for (let i = 0; i < N; i++) { const x = i / (N - 1) * W, y = H / 2 - Math.max(-14, Math.min(14, tot[i])) / 14 * (H / 2); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+  g.strokeStyle = grad; g.lineWidth = 3; g.shadowColor = '#FF2E4C'; g.shadowBlur = 10; g.stroke(); g.shadowBlur = 0;
+  g.lineTo(W, H / 2); g.lineTo(0, H / 2); g.closePath(); g.fillStyle = 'rgba(255,46,76,.10)'; g.fill();
+}
+function eqToggle(force) {
+  const p = $('#eqPanel');
+  const open = typeof force === 'boolean' ? force : !p.classList.contains('show');
+  if (open) { if ($('#queuePanel').classList.contains('show')) queueToggle(false); ensureCtx(); if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume().catch(() => {}); }
+  p.classList.toggle('show', open); document.body.classList.toggle('eqOpen', open);
+  renderEq(); renderMini();
+}
+
+/* ============ Mes vidéos (films sur le PC) ============ */
+const VIDEO_EXT = /\.(mp4|m4v|webm|mkv|mov|ogv|avi|wmv|flv|mpe?g|ts|m2ts|3gp)$/i;
+const RISKY_EXT = /\.(avi|wmv|flv|mpe?g|ts|m2ts)$/i;
+const SUB_EXT = /\.(srt|vtt)$/i;
+S.films = { files: [], subs: {}, folderName: '', filter: '', loading: false, needsPermission: false };
+const F = { video: document.createElement('video'), url: '', subUrl: '', src: null, cur: null, err: '', lastSave: 0, chk: 0 };
+F.video.controls = true; F.video.playsInline = true; F.video.preload = 'metadata'; F.video.id = 'filmVideo';
+const filmPos = store.get('filmPos', {});
+const baseOf = (p) => p.replace(/\.[^./]+$/, '').toLowerCase();
+async function walkFilms(dir, base, out, subs) {
+  for await (const [name, h] of dir.entries()) {
+    if (h.kind === 'directory') { if (!/^\./.test(name)) await walkFilms(h, base + name + '/', out, subs); }
+    else if (VIDEO_EXT.test(name)) out.push({ name: name.replace(VIDEO_EXT, ''), ext: name.split('.').pop().toLowerCase(), path: base + name, folder: base.replace(/\/$/, ''), handle: h });
+    else if (SUB_EXT.test(name)) subs[baseOf(base + name)] = h;
+  }
+}
+async function loadFilms(handle) {
+  S.films.loading = true; S.films.folderName = handle.name; render();
+  const out = [], subs = {};
+  try { await walkFilms(handle, '', out, subs); } catch (e) { toast('Lecture du dossier impossible.'); }
+  out.sort((a, b) => a.path.localeCompare(b.path, 'fr', { numeric: true }));
+  Object.assign(S.films, { files: out, subs, loading: false, needsPermission: false });
+  render();
+}
+async function pickFilms() {
+  if (window.showDirectoryPicker) {
+    try { const h = await window.showDirectoryPicker({ id: 'videos', mode: 'read' }); await idb.set('videoDir', h); await loadFilms(h); }
+    catch (e) { if (e.name !== 'AbortError') toast('Dossier non accessible.'); }
+  } else $('#videoPick').click();
+}
+$('#videoPick').addEventListener('change', (e) => {
+  const out = [], subs = {};
+  for (const f of e.target.files) {
+    const p = f.webkitRelativePath || f.name;
+    if (VIDEO_EXT.test(f.name)) out.push({ name: f.name.replace(VIDEO_EXT, ''), ext: f.name.split('.').pop().toLowerCase(), path: p, folder: p.split('/').slice(0, -1).join('/'), file: f });
+    else if (SUB_EXT.test(f.name)) subs[baseOf(p)] = { getFile: async () => f };
+  }
+  out.sort((a, b) => a.path.localeCompare(b.path, 'fr', { numeric: true }));
+  Object.assign(S.films, { files: out, subs, folderName: out.length ? out[0].path.split('/')[0] : '' }); render();
+});
+async function restoreFilms(ask) {
+  if (!window.showDirectoryPicker) return;
+  try {
+    const h = await idb.get('videoDir'); if (!h) return;
+    S.films.folderName = h.name;
+    let p = await h.queryPermission({ mode: 'read' });
+    if (p !== 'granted' && ask) p = await h.requestPermission({ mode: 'read' });
+    if (p === 'granted') await loadFilms(h); else { S.films.needsPermission = true; render(); }
+  } catch (e) {}
+}
+function filmList() { const f = S.films.filter.trim().toLowerCase(); return f ? S.films.files.filter((x) => x.path.toLowerCase().includes(f)) : S.films.files; }
+async function textOf(file) { const b = await file.arrayBuffer(); try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); } }
+const toVtt = (t, name) => /\.vtt$/i.test(name) ? t : 'WEBVTT\n\n' + t.replace(/^\uFEFF/, '').replace(/\r/g, '').replace(/(\d\d:\d\d:\d\d),(\d{3})/g, '$1.$2');
+async function setFilmSubs(file) {
+  [...F.video.querySelectorAll('track')].forEach((t) => t.remove());
+  if (F.subUrl) { URL.revokeObjectURL(F.subUrl); F.subUrl = ''; }
+  if (!file) return;
+  F.subUrl = URL.createObjectURL(new Blob([toVtt(await textOf(file), file.name)], { type: 'text/vtt' }));
+  const tr = document.createElement('track'); tr.kind = 'subtitles'; tr.label = 'Sous-titres'; tr.srclang = 'fr'; tr.src = F.subUrl; tr.default = true;
+  F.video.appendChild(tr);
+  setTimeout(() => { if (F.video.textTracks[0]) F.video.textTracks[0].mode = 'showing'; }, 50);
+}
+function filmPause() { if (F.cur && !F.video.paused) F.video.pause(); }
+function connectFilmAudio() {
+  ensureCtx(); if (!A.ctx) return;
+  if (!F.src) { try { F.src = A.ctx.createMediaElementSource(F.video); F.src.connect(A.pre); } catch (e) {} }
+  if (A.ctx.state === 'suspended') A.ctx.resume().catch(() => {});
+}
+async function playFilm(i) {
+  const x = filmList()[i]; if (!x) return;
+  try {
+    const file = x.file || await x.handle.getFile();
+    if (F.url) URL.revokeObjectURL(F.url);
+    F.url = URL.createObjectURL(file); F.cur = x; F.err = '';
+    if (S.current && S.playing) togglePlay();
+    connectFilmAudio();
+    F.video.src = F.url;
+    const sh = S.films.subs[baseOf(x.path)];
+    await setFilmSubs(sh ? await sh.getFile() : null);
+    render(); window.scrollTo(0, 0);
+    F.video.play().catch(() => {});
+  } catch (e) { toast('Impossible d\u2019ouvrir ce fichier : recharge ton dossier Vidéos.'); }
+}
+F.video.addEventListener('loadedmetadata', () => {
+  const p = F.cur && filmPos[F.cur.path];
+  if (p && p > 30 && p < F.video.duration - 60) { F.video.currentTime = p; toast('Reprise à ' + fmt(p)); }
+});
+F.video.addEventListener('play', () => { if (S.current && S.playing) togglePlay(); connectFilmAudio(); clearTimeout(F.chk); F.chk = setTimeout(checkFilmTracks, 4000); });
+F.video.addEventListener('timeupdate', () => {
+  if (!F.cur || Date.now() - F.lastSave < 5000) return;
+  F.lastSave = Date.now(); filmPos[F.cur.path] = F.video.currentTime; store.set('filmPos', filmPos);
+});
+F.video.addEventListener('ended', () => { if (F.cur) { delete filmPos[F.cur.path]; store.set('filmPos', filmPos); } });
+F.video.addEventListener('error', () => {
+  if (!F.cur) return;
+  F.err = 'Ce fichier n\u2019est pas lisible ici (format ou codec non pris en charge par le navigateur). Ouvre-le avec VLC, ou convertis-le en MP4 avec HandBrake.';
+  const n = $('#filmMsg'); if (n) { n.textContent = F.err; n.className = 'film-msg err'; }
+});
+function checkFilmTracks() {
+  if (!F.cur || F.video.paused) return;
+  const v = F.video, msgs = [];
+  if (!v.videoWidth) msgs.push('Pas d\u2019image : le codec vidéo (souvent H.265/HEVC ou DivX) n\u2019est pas pris en charge sur ce PC.');
+  if (typeof v.webkitAudioDecodedByteCount === 'number' && v.webkitAudioDecodedByteCount === 0 && v.currentTime > 3) msgs.push('Pas de son : la piste audio (souvent AC3 ou DTS) n\u2019est pas lisible ici.');
+  if (msgs.length) { F.err = msgs.join(' ') + ' Regarde ce film avec VLC.'; const n = $('#filmMsg'); if (n) { n.textContent = F.err; n.className = 'film-msg err'; } }
+}
+function closeFilm() {
+  if (F.cur && F.video.currentTime > 0) { filmPos[F.cur.path] = F.video.currentTime; store.set('filmPos', filmPos); }
+  F.video.pause(); F.video.removeAttribute('src'); F.video.load(); setFilmSubs(null);
+  if (F.url) URL.revokeObjectURL(F.url); F.url = ''; F.cur = null; F.err = ''; render();
+}
+
+/* ============ Streaming (raccourcis) ============ */
+const STREAMS_DEFAULT = [
+  ['Netflix', 'https://www.netflix.com'], ['Prime Video', 'https://www.primevideo.com'], ['Disney+', 'https://www.disneyplus.com'],
+  ['Canal+', 'https://www.canalplus.com'], ['Apple TV+', 'https://tv.apple.com'], ['Paramount+', 'https://www.paramountplus.com'],
+  ['Crunchyroll', 'https://www.crunchyroll.com'], ['ADN', 'https://animationdigitalnetwork.com'], ['Shahid', 'https://shahid.mbc.net'],
+  ['Arte', 'https://www.arte.tv'], ['france.tv', 'https://www.france.tv'], ['Pluto TV', 'https://pluto.tv']
+].map(([name, url]) => ({ name, url }));
+function streamList() { return Array.isArray(S.settings.streams) ? S.settings.streams : STREAMS_DEFAULT; }
+const hueOf = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return [350, 5, 18, 28, 340, 325, 12, 36][h % 8]; };
+
 /* ============ Infos sous la vidéo : artiste (Wikipédia) + météo / actus ============ */
 const INFO = { wiki: {}, wikiBusy: {}, meteo: null, meteoAt: 0, meteoBusy: false, news: store.get('newsCache', null), newsBusy: false, manual: {} };
 function artistOf(it) {
@@ -1704,7 +1939,7 @@ function queueToggle(force) {
   const p = $('#queuePanel');
   const open = typeof force === 'boolean' ? force : !p.classList.contains('show');
   p.classList.toggle('show', open); document.body.classList.toggle('queueOpen', open);
-  if (open) { $('#queueList').dataset.scrolled = ''; renderQueue(); }
+  if (open) { if ($('#eqPanel').classList.contains('show')) eqToggle(false); $('#queueList').dataset.scrolled = ''; renderQueue(); }
   renderMini();
 }
 function renderQueue() {

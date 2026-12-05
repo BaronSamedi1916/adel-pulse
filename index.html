@@ -167,6 +167,37 @@ body.isPlaying .pl-run{animation-duration:.85s}
 .round[disabled]{opacity:.35;cursor:default}
 .vwrap{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 @media (max-width:1000px){.ytm-grid{grid-template-columns:1fr}}
+/* ===== Égaliseur ===== */
+#eqPanel{position:fixed;right:12px;bottom:96px;width:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 110px);overflow:auto;z-index:48;display:none;flex-direction:column;background:rgba(22,14,16,.98);border:1px solid var(--line2);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.7),0 0 40px rgba(255,46,76,.12)}
+#eqPanel.show{display:flex}
+#eqPanel .qh{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+#eqBody{padding:14px}
+.eq-sw{display:flex;gap:8px;align-items:center;font-weight:600}
+.eq-sw input{accent-color:var(--red);width:18px;height:18px}
+#eqCurve{width:100%;height:110px;display:block;margin-bottom:10px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
+.eq-bands{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.eq-b{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:12px}
+.eq-v{font-family:Rajdhani,sans-serif;font-weight:700;color:var(--org);font-size:15px}
+.eq-r{writing-mode:vertical-lr;direction:rtl;width:28px!important;height:150px;accent-color:var(--red)}
+.eq-pre{display:flex;flex-wrap:wrap;gap:6px}
+body.eqOpen #sifr,body.eqOpen #sifrPanel{display:none}
+/* ===== Mes vidéos ===== */
+.film-stage{margin-bottom:20px}
+.film-slot{background:#000;border-radius:16px;overflow:hidden;border:1px solid var(--line2);aspect-ratio:16/9;max-height:72vh;display:flex;align-items:center;justify-content:center}
+.film-slot video{width:100%;height:100%;background:#000}
+.film-bar{display:flex;gap:10px;align-items:center;margin-top:10px}
+.film-bar .t{font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.film-msg{font-size:13px;color:var(--mut);margin-top:6px}
+.film-msg.err{color:#FFB199;background:rgba(255,46,76,.1);border:1px solid rgba(255,46,76,.35);padding:8px 12px;border-radius:10px}
+/* ===== Streaming ===== */
+.stiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:14px}
+.stile-w{position:relative}
+.stile{display:flex;flex-direction:column;justify-content:flex-end;gap:2px;aspect-ratio:16/10;padding:16px;border-radius:18px;text-decoration:none;color:#fff;border:1px solid hsla(var(--h),90%,60%,.45);background:radial-gradient(circle at 85% 15%,hsla(var(--h),95%,58%,.55),transparent 55%),linear-gradient(160deg,hsla(var(--h),70%,22%,1),#120B0D 75%);position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.stile:hover,.stile:focus-visible{transform:translateY(-3px);box-shadow:0 0 0 1px hsla(var(--h),90%,60%,.7),0 12px 30px hsla(var(--h),90%,40%,.35)}
+.stile-l{position:absolute;right:14px;top:6px;font-family:Rajdhani,sans-serif;font-weight:700;font-size:64px;line-height:1;opacity:.25}
+.stile-n{font-family:Rajdhani,sans-serif;font-weight:700;font-size:24px}
+.stile-d{font-size:12px;opacity:.7}
+.stile-x{position:absolute;top:8px;left:8px}
 /* ===== Infos sous la vidéo ===== */
 .ytm-info{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;margin-top:20px}
 .ytm-info .card{padding:16px 18px;min-height:190px}
@@ -304,6 +335,10 @@ body.bigOpen #sifr,body.bigOpen #sifrPanel{display:none}
 </div>
 
 <div id="mini" class="hide" aria-label="Lecture en cours"></div>
+<section id="eqPanel" aria-label="Égaliseur">
+  <div class="qh"><b class="disp" style="font-size:20px">Égaliseur</b><button class="btn sm" data-act="eqToggle" style="margin-left:auto" aria-label="Fermer l'égaliseur">✕</button></div>
+  <div id="eqBody"></div>
+</section>
 <section id="queuePanel" aria-label="File d'attente">
   <div class="qh"><b class="disp" style="font-size:20px">File d'attente</b><span class="muted small" id="queueCount"></span><button class="btn sm" data-act="qToggle" style="margin-left:auto" aria-label="Fermer la file">✕</button></div>
   <div id="queueList"></div>
@@ -379,6 +414,7 @@ body.bigOpen #sifr,body.bigOpen #sifrPanel{display:none}
   </div>
 </section>
 
+<input type="file" id="videoPick" multiple webkitdirectory hidden>
 <input type="file" id="filePick" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav" multiple webkitdirectory hidden>
 
 <script src="app.js"></script>
