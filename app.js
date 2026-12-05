@@ -648,8 +648,12 @@ const VIEWS = {
     const edit = !!S.streamEdit, list = streamList();
     let h = '<section><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Streaming</h2><button class="btn sm" data-act="streamEdit">' + (edit ? 'Terminé' : 'Modifier') + '</button></div>' +
       '<p class="muted" style="margin-top:0">Ces services protègent leurs vidéos et refusent de s\u2019afficher dans une autre appli : chaque tuile ouvre le site officiel dans un nouvel onglet, avec ton compte déjà connecté.</p><div class="stiles">';
-    h += list.map((s, i) => { let dom = ''; try { dom = new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) {}
-      return '<div class="stile-w"><a class="stile" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" style="--h:' + hueOf(s.name) + '"><span class="stile-l" aria-hidden="true">' + esc(s.name.charAt(0).toUpperCase()) + '</span><span class="stile-n">' + esc(s.name) + '</span><span class="stile-d">' + esc(dom) + '</span></a>' + (edit ? '<button class="round sm stile-x" data-act="streamDel" data-i="' + i + '" aria-label="Retirer ' + esc(s.name) + '">' + ICON.x + '</button>' : '') + '</div>'; }).join('');
+    h += list.map((s, i) => {
+      const hue = hueOf(s.name), c1 = s.c1 || 'hsl(' + hue + ',90%,58%)', c2 = s.c2 || 'hsl(' + hue + ',60%,12%)', fx = FX_HTML[s.fx] ? s.fx : 'culture';
+      let dom = ''; try { dom = new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) {}
+      return '<div class="stile-w" style="--i:' + i + '"><a class="stile fx-' + fx + '" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" style="--c1:' + esc(c1) + ';--c2:' + esc(c2) + '"><span class="st-aur" aria-hidden="true"></span><span class="st-fx" aria-hidden="true">' + FX_HTML[fx] + '</span><span class="st-shine" aria-hidden="true"></span>' +
+        '<span class="st-txt"><span class="st-tag">' + esc(s.tag || dom) + '</span><span class="stile-n">' + esc(s.name) + '</span><span class="stile-d">' + esc(dom) + ' ↗</span></span><span class="st-play" aria-hidden="true">' + ICON.play + '</span></a>' +
+        (edit ? '<button class="round sm stile-x" data-act="streamDel" data-i="' + i + '" aria-label="Retirer ' + esc(s.name) + '">' + ICON.x + '</button>' : '') + '</div>'; }).join('');
     h += '</div>';
     if (edit) h += '<form class="inline" data-form="streamAdd" style="margin-top:18px"><label class="sr" for="sn">Nom</label><input id="sn" type="text" placeholder="Nom (ex. Molotov)" style="flex:1 1 160px"><label class="sr" for="su">Adresse</label><input id="su" type="url" placeholder="https://…"><button class="btn pri">Ajouter</button></form><div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="streamReset">Revenir à la liste d\u2019origine</button></div>';
     return h + '</section>';
@@ -1812,14 +1816,39 @@ function closeFilm() {
 
 /* ============ Streaming (raccourcis) ============ */
 const STREAMS_DEFAULT = [
-  ['Netflix', 'https://www.netflix.com'], ['Prime Video', 'https://www.primevideo.com'], ['Disney+', 'https://www.disneyplus.com'],
-  ['Canal+', 'https://www.canalplus.com'], ['Apple TV+', 'https://tv.apple.com'], ['Paramount+', 'https://www.paramountplus.com'],
-  ['Crunchyroll', 'https://www.crunchyroll.com'], ['ADN', 'https://animationdigitalnetwork.com'], ['Shahid', 'https://shahid.mbc.net'],
-  ['Arte', 'https://www.arte.tv'], ['france.tv', 'https://www.france.tv'], ['Pluto TV', 'https://pluto.tv']
-].map(([name, url]) => ({ name, url }));
-function streamList() { return Array.isArray(S.settings.streams) ? S.settings.streams : STREAMS_DEFAULT; }
+  ['Netflix', 'https://www.netflix.com', 'film', '#E50914', '#3a0306', 'Films & séries'],
+  ['Prime Video', 'https://www.primevideo.com', 'film', '#1FA2FF', '#04213a', 'Films & séries'],
+  ['Disney+', 'https://www.disneyplus.com', 'stars', '#2E6BFF', '#060f3a', 'Films & séries'],
+  ['Canal+', 'https://www.canalplus.com', 'tv', '#e8e8e8', '#111111', 'Chaînes & sport'],
+  ['Apple TV+', 'https://tv.apple.com', 'film', '#c9ccd6', '#16171c', 'Séries originales'],
+  ['Paramount+', 'https://www.paramountplus.com', 'stars', '#3D7BFF', '#05153d', 'Films & séries'],
+  ['Crunchyroll', 'https://www.crunchyroll.com', 'anime', '#FF7A1A', '#3a1500', 'Anime'],
+  ['ADN', 'https://animationdigitalnetwork.com', 'anime', '#3AA0FF', '#061a33', 'Anime'],
+  ['Shahid', 'https://shahid.mbc.net', 'arabe', '#22D3A6', '#04261f', 'Séries arabes'],
+  ['Arte', 'https://www.arte.tv', 'culture', '#FF5A36', '#2e0d06', 'Culture & docs'],
+  ['france.tv', 'https://www.france.tv', 'tv', '#8B5CFF', '#170a33', 'Chaînes TV'],
+  ['Pluto TV', 'https://pluto.tv', 'tv', '#FFD43B', '#2b2300', 'TV gratuite']
+].map(([name, url, fx, c1, c2, tag]) => ({ name, url, fx, c1, c2, tag }));
+function streamList() {
+  const l = Array.isArray(S.settings.streams) ? S.settings.streams : STREAMS_DEFAULT;
+  return l.map((s) => { const d = STREAMS_DEFAULT.find((x) => x.name.toLowerCase() === String(s.name).toLowerCase()); return Object.assign({}, d || {}, s, d ? { fx: d.fx, c1: d.c1, c2: d.c2, tag: d.tag } : {}); });
+}
+const FX_HTML = {
+  film: '<span class="fx-beam b1"></span><span class="fx-beam b2"></span><span class="fx-grain"></span>',
+  stars: '<i class="fx-star" style="--x:12%;--y:22%;--d:0s"></i><i class="fx-star" style="--x:34%;--y:12%;--d:.7s"></i><i class="fx-star" style="--x:58%;--y:30%;--d:1.4s"></i><i class="fx-star" style="--x:78%;--y:16%;--d:.3s"></i><i class="fx-star" style="--x:88%;--y:44%;--d:1.9s"></i><i class="fx-star" style="--x:46%;--y:50%;--d:1.1s"></i><span class="fx-arc"></span>',
+  anime: '<i class="fx-petal" style="--x:10%;--d:0s;--t:6s"></i><i class="fx-petal" style="--x:30%;--d:2.2s;--t:7s"></i><i class="fx-petal" style="--x:52%;--d:1s;--t:5.5s"></i><i class="fx-petal" style="--x:70%;--d:3.1s;--t:6.5s"></i><i class="fx-petal" style="--x:88%;--d:.5s;--t:7.5s"></i><i class="fx-petal" style="--x:42%;--d:4s;--t:6s"></i>',
+  tv: '<span class="fx-scan"></span><span class="fx-bars"><i></i><i></i><i></i><i></i><i></i></span>',
+  culture: '<i class="fx-orb" style="--x:20%;--y:30%;--s:70px;--d:0s"></i><i class="fx-orb" style="--x:70%;--y:20%;--s:110px;--d:-3s"></i><i class="fx-orb" style="--x:55%;--y:70%;--s:60px;--d:-6s"></i>',
+  arabe: '<svg class="fx-geo" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><rect x="22" y="22" width="56" height="56"/><rect x="22" y="22" width="56" height="56" transform="rotate(45 50 50)"/><circle cx="50" cy="50" r="18"/><rect x="36" y="36" width="28" height="28" transform="rotate(22.5 50 50)"/><rect x="36" y="36" width="28" height="28" transform="rotate(67.5 50 50)"/></g></svg>'
+};
 const hueOf = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return [350, 5, 18, 28, 340, 325, 12, 36][h % 8]; };
 
+(() => { // tuiles streaming : inclinaison 3D et reflet qui suivent la souris
+  const v = document.getElementById('view');
+  v.addEventListener('pointermove', (e) => { const t = e.target.closest && e.target.closest('.stile'); if (!t) return; const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    t.style.setProperty('--mx', (x * 100).toFixed(1) + '%'); t.style.setProperty('--my', (y * 100).toFixed(1) + '%'); t.style.setProperty('--ry', ((x - 0.5) * 14).toFixed(2) + 'deg'); t.style.setProperty('--rx', ((0.5 - y) * 12).toFixed(2) + 'deg'); });
+  v.addEventListener('pointerout', (e) => { const t = e.target.closest && e.target.closest('.stile'); if (t && !t.contains(e.relatedTarget)) { t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg'); } });
+})();
 /* ============ Infos sous la vidéo : artiste (Wikipédia) + météo / actus ============ */
 const INFO = { wiki: {}, wikiBusy: {}, meteo: null, meteoAt: 0, meteoBusy: false, news: store.get('newsCache', null), newsBusy: false, manual: {} };
 function artistOf(it) {
