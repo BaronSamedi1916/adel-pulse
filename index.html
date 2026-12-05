@@ -145,7 +145,61 @@ input[type=range]{accent-color:var(--org);width:100%}
 body.isPlaying .pl-run{animation-duration:.85s}
 #mainLogo b{display:inline-block;filter:drop-shadow(0 0 calc(5px + var(--beat) * 14px) rgba(255,138,31,.85));animation:neon 7s infinite}
 @keyframes neon{0%,90%,100%{opacity:1}91%{opacity:.45}91.6%{opacity:1}92.4%{opacity:.6}93.2%{opacity:1}97%{opacity:.85}97.4%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.pl-run,#mainLogo b,.s-float,.s-head,.s-ear,.s-tail,.s-body,.s-holo,.s-scan,.s-base{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.pl-run,#mainLogo b,.s-float,.s-head,.s-ear,.s-tail,.s-body,.s-holo,.s-scan,.s-base,.s-zz i{animation:none!important}}
+/* ===== YouTube Music : playlist à droite ===== */
+.ytm-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:20px;align-items:start}
+.ytm-video{max-width:none!important;margin:0 0 16px}
+.ytm-cover{position:relative;display:block;width:100%;aspect-ratio:16/9;margin:0 0 16px;padding:0;border-radius:16px;border:1px solid var(--line2);background:#120B0D;overflow:hidden;cursor:pointer}
+.ytm-cover img{width:100%;height:100%;object-fit:cover;opacity:.5}
+.ytm-cover-play{position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;background:var(--red);color:var(--bg);display:flex;align-items:center;justify-content:center;box-shadow:var(--glow)}
+.ytm-list{position:relative;height:420px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line2);border-radius:16px;background:var(--card2);padding:6px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.ytm-list .item{padding:4px;gap:6px;border-color:transparent;background:transparent;flex:none}
+.ytm-list .item:hover{background:var(--card)}
+.ytm-list .item.cur{border-color:var(--red);background:#1F1214}
+.ytm-pick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--txt);text-align:left;padding:2px;cursor:pointer}
+.ytm-pick .num{width:24px;flex:none;text-align:center;font-size:12px;color:var(--mut)}
+.ytm-pick .thumb{width:64px;height:36px;border-radius:6px}
+.ytm-pick .grow{flex:1;min-width:0;display:flex;flex-direction:column}
+.ytm-pick .t{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ytm-pick .s{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ytm-nav{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px}
+.round.sm{width:36px;height:36px;flex:none}
+.round[disabled]{opacity:.35;cursor:default}
+.vwrap{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+@media (max-width:1000px){.ytm-grid{grid-template-columns:1fr}}
+/* ===== File d'attente ===== */
+#queuePanel{position:fixed;right:12px;top:84px;bottom:96px;width:400px;max-width:calc(100vw - 24px);z-index:47;display:none;flex-direction:column;background:rgba(22,14,16,.98);border:1px solid var(--line2);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.7),0 0 40px rgba(255,46,76,.12);overflow:hidden}
+#queuePanel.show{display:flex}
+#queuePanel .qh{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+#queueList{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px;display:flex;flex-direction:column;gap:4px;position:relative}
+.qrow{display:flex;align-items:center;gap:6px;padding:6px;border-radius:12px;border:1px solid transparent;background:var(--card2);flex:none}
+.qrow.cur{border-color:var(--red);background:#1F1214}
+.qrow.past{opacity:.55}
+.qrow.drag{opacity:.4}.qrow.over{border-color:var(--org)}
+.qrow .grip{width:14px;flex:none;color:var(--mut);cursor:grab}
+.qpick{flex:1;min-width:0;display:flex;flex-direction:column;border:0;background:transparent;color:var(--txt);text-align:left;padding:2px 4px;cursor:pointer}
+.qpick .t{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qpick .s{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#queuePanel .qf{padding:10px 14px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
+body.queueOpen #sifr,body.queueOpen #sifrPanel{display:none}
+/* ===== Sifr danse / dort ===== */
+@keyframes sdance{0%,100%{transform:translateY(0) rotate(-4deg)}25%{transform:translateY(-7px) rotate(0)}50%{transform:translateY(0) rotate(4deg)}75%{transform:translateY(-7px) rotate(0)}}
+@keyframes sbob{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes ssleep{0%,100%{transform:rotate(9deg) translateY(4px)}50%{transform:rotate(11deg) translateY(7px)}}
+@keyframes szz{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(14px,-30px) scale(1.2)}}
+#sifr .sifr-fox{scale:calc(1 + var(--beat, 0) * .09);transform-origin:50% 100%;transition:scale .07s linear}
+body.isPlaying #sifr .s-float{animation:sdance .9s ease-in-out infinite}
+body.isPlaying #sifr:not(.talking):not(.thinking) .s-head{animation:sbob .45s ease-in-out infinite}
+body.isPlaying #sifr .s-tail{animation-duration:.45s}
+body.isPlaying #sifr .s-ear{animation-duration:1.3s}
+body:not(.isPlaying) #sifr:not(.talking):not(.thinking) .s-float{animation-duration:7s}
+body:not(.isPlaying) #sifr:not(.talking):not(.thinking) .s-head{animation:ssleep 6s ease-in-out infinite}
+body:not(.isPlaying) #sifr:not(.talking):not(.thinking) .s-tail{animation-duration:4s}
+.s-zz{position:absolute;right:-6px;top:4px;display:none;pointer-events:none;font-family:Rajdhani,sans-serif;font-weight:700;color:#FFC27A;text-shadow:0 0 8px rgba(255,46,76,.8)}
+.s-zz i{position:absolute;font-style:normal;opacity:0;animation:szz 3s ease-out infinite}
+.s-zz i:nth-child(2){animation-delay:1s;left:8px;font-size:15px}.s-zz i:nth-child(3){animation-delay:2s;left:16px;font-size:19px}
+body:not(.isPlaying) .s-zz{display:block}
+#sifr.thinking .s-zz,#sifr.talking .s-zz{display:none}
 /* ===== Sifr ===== */
 @keyframes sfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 @keyframes shead{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
@@ -226,6 +280,11 @@ body.bigOpen #sifr,body.bigOpen #sifrPanel{display:none}
 </div>
 
 <div id="mini" class="hide" aria-label="Lecture en cours"></div>
+<section id="queuePanel" aria-label="File d'attente">
+  <div class="qh"><b class="disp" style="font-size:20px">File d'attente</b><span class="muted small" id="queueCount"></span><button class="btn sm" data-act="qToggle" style="margin-left:auto" aria-label="Fermer la file">✕</button></div>
+  <div id="queueList"></div>
+  <div class="qf"><button class="btn sm" data-act="qClear">Vider la suite</button></div>
+</section>
 
 <button id="sifr" type="button" aria-label="Parler à Sifr" aria-expanded="false" aria-controls="sifrPanel">
   <span class="sifr-fox s-holo">
@@ -235,6 +294,7 @@ body.bigOpen #sifr,body.bigOpen #sifrPanel{display:none}
       <span class="s-head"><img src="sifr-head.svg" alt=""><img class="s-ear" src="sifr-ear.svg" alt=""></span>
     </span>
     <span class="s-scan" aria-hidden="true"></span>
+    <span class="s-zz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
   </span>
   <span class="s-base" aria-hidden="true"></span>
 </button>

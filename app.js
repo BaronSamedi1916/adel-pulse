@@ -21,6 +21,12 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
 }
 const ICON = {
+  plus: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  queue: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="15" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="11" y2="18"/><polygon points="16 14 22 17.5 16 21 16 14" fill="currentColor"/></svg>',
+  pip: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="8" height="7" rx="1" fill="currentColor"/></svg>',
+  arrUp: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>',
+  arrDown: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+  grip: '<svg aria-hidden="true" width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="9" r="1.6"/><circle cx="10" cy="9" r="1.6"/><circle cx="4" cy="14" r="1.6"/><circle cx="10" cy="14" r="1.6"/></svg>',
   play: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>',
   pause: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>',
   prev: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2" height="16"/></svg>',
@@ -216,7 +222,25 @@ function startTwitch(login) {
   S.playing = true;
   syncDock();
 }
+function sizeYtmList() {
+  const l = document.getElementById('ytmList'); if (!l) return;
+  const v = document.querySelector('.ytm-main .slot, .ytm-main .ytm-cover');
+  l.style.height = window.innerWidth > 1000 && v ? Math.max(280, v.offsetHeight) + 'px' : '60vh';
+}
+function afterRender() {
+  const l = document.getElementById('ytmList'); if (!l) return;
+  sizeYtmList();
+  if (S.ytm.listScroll != null) l.scrollTop = S.ytm.listScroll;
+  const curId = S.current && S.current.kind === 'youtube' ? S.current.id : null;
+  if (curId && curId !== S.ytm.lastCur) {
+    const c = l.querySelector('.item.cur');
+    if (c) l.scrollTop = Math.max(0, c.offsetTop - l.clientHeight / 3);
+  }
+  S.ytm.lastCur = curId; S.ytm.listScroll = l.scrollTop;
+  l.addEventListener('scroll', () => { S.ytm.listScroll = l.scrollTop; }, { passive: true });
+}
 function syncDock() {
+  sizeYtmList();
   const d = $('#dock');
   if (!V.kind) { d.classList.remove('show'); return; }
   const slot = document.getElementById(V.kind === 'youtube' ? 'ytSlot' : 'twSlot');
@@ -587,6 +611,7 @@ function render() {
   $('#view').innerHTML = (VIEWS[S.tab] || VIEWS.home)();
   renderMini();
   requestAnimationFrame(syncDock);
+  requestAnimationFrame(afterRender);
 }
 
 const VIEWS = {
@@ -640,7 +665,7 @@ const VIEWS = {
     h += '<form class="inline" data-form="musicFilter" style="margin-bottom:14px" role="search"><label class="sr" for="mf">Filtrer</label><input id="mf" type="search" placeholder="Filtrer par titre, artiste, dossier…" value="' + esc(m.filter) + '"></form>';
     h += '<p class="muted small">' + list.length + ' morceau' + (list.length > 1 ? 'x' : '') + ' · dossier « ' + esc(m.folderName) + ' »</p><div class="list">';
     const shown = list.slice(0, 500);
-    h += shown.map((x, i) => '<div class="item' + (S.current && S.current.path === x.path ? ' cur' : '') + '"><button class="round out" data-act="playLocal" data-i="' + i + '" aria-label="Lire ' + esc(x.name) + '">' + ICON.play + '</button><div class="grow"><div class="t">' + esc(x.name) + '</div><div class="s">' + esc(x.folder || '—') + '</div></div></div>').join('');
+    h += shown.map((x, i) => '<div class="item' + (S.current && S.current.path === x.path ? ' cur' : '') + '"><button class="round out" data-act="playLocal" data-i="' + i + '" aria-label="Lire ' + esc(x.name) + '">' + ICON.play + '</button><div class="grow"><div class="t">' + esc(x.name) + '</div><div class="s">' + esc(x.folder || '—') + '</div></div><button class="round sm" data-act="qAdd" data-ref="' + ref({ item: localItem(x) }) + '" aria-label="Ajouter à la file" title="Ajouter à la file">' + ICON.plus + '</button></div>').join('');
     if (list.length > 500) h += '<p class="muted small">… et ' + (list.length - 500) + ' autres : utilise le filtre.</p>';
     return h + '</div></section>';
   },
@@ -670,7 +695,7 @@ const VIEWS = {
       else if (S.pod.err) h += '<div class="empty err">' + esc(S.pod.err) + '</div>';
       else h += '<div class="list">' + S.pod.eps.map((e, i) => {
         const pos = S.pos[e.url];
-        return '<div class="item' + (S.current && S.current.url === e.url ? ' cur' : '') + '"><button class="round out" data-act="playEp" data-i="' + i + '" aria-label="Lire l’épisode">' + ICON.play + '</button><div class="grow"><div class="t">' + esc(e.title) + '</div><div class="s">' + fmtDate(e.date) + (e.dur ? ' · ' + fmt(e.dur) : '') + (pos > 10 ? ' · <span class="org">reprise à ' + fmt(pos) + '</span>' : '') + '</div></div></div>';
+        return '<div class="item' + (S.current && S.current.url === e.url ? ' cur' : '') + '"><button class="round out" data-act="playEp" data-i="' + i + '" aria-label="Lire l’épisode">' + ICON.play + '</button><div class="grow"><div class="t">' + esc(e.title) + '</div><div class="s">' + fmtDate(e.date) + (e.dur ? ' · ' + fmt(e.dur) : '') + (pos > 10 ? ' · <span class="org">reprise à ' + fmt(pos) + '</span>' : '') + '</div></div><button class="round sm" data-act="qAdd" data-ref="' + ref({ item: e }) + '" aria-label="Ajouter à la file" title="Ajouter à la file">' + ICON.plus + '</button></div>';
       }).join('') + '</div>';
       return h + '</section>';
     }
@@ -684,20 +709,23 @@ const VIEWS = {
   ytmusic() {
     const m = S.ytm;
     let h = '<section><h2>YouTube Music</h2>';
-    if (V.kind === 'youtube') h += '<div id="ytSlot" class="slot" style="max-width:820px;margin-bottom:20px"></div>';
     if (m.pl) {
-      const p = m.pl;
-      h += '<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button class="btn" data-act="plBack">← Retour</button>' + thumb(p.art, '♪') + '<div style="flex:1;min-width:0"><h2 style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.title) + '</h2><span class="muted small">' + esc(p.sub || '') + (m.items.length ? ' · ' + m.items.length + (m.items.length > 1 ? ' titres' : ' titre') : '') + '</span></div>' +
-        (m.items.length > 1 ? '<div class="row" style="flex:none;gap:8px"><button class="btn" data-act="plPrevT" aria-label="Titre précédent">' + ICON.prev + ' Précédent</button>' +
-          (S.current && S.current.kind === 'youtube' && S.queue.length > 1 ? '<span class="muted small" style="min-width:56px;text-align:center">' + (S.qi + 1) + ' / ' + S.queue.length + '</span>' : '') +
-          '<button class="btn" data-act="plNextT" aria-label="Titre suivant">Suivant ' + ICON.next + '</button></div>' : '') + '</div>' +
-        '<div class="row" style="margin-bottom:16px">' + (m.items.length ? '<button class="btn pri" data-act="plPlay">' + ICON.play + ' Tout lire</button><button class="btn" data-act="plShuffle">' + ICON.shuffle + ' Aléatoire</button>' : '') +
-        (p.liked || p.dj ? '' : '<button class="btn" data-act="favPl" aria-pressed="' + isFavPl(p.id) + '">' + (isFavPl(p.id) ? ICON.starOn + ' Enregistrée' : ICON.star + ' Enregistrer') + '</button>') + '</div>';
+      const p = m.pl, playing = V.kind === 'youtube';
+      const pos = S.current && S.current.kind === 'youtube' && S.queue.length > 1 ? (S.qi + 1) + ' / ' + S.queue.length : '';
+      h += '<div class="ytm-grid"><div class="ytm-main">' +
+        (playing ? '<div id="ytSlot" class="slot ytm-video"></div>'
+          : '<button class="ytm-cover" data-act="plPlay" aria-label="Lire la playlist">' + (safeUrl(p.art) ? '<img src="' + esc(p.art) + '" alt="">' : '') + '<span class="ytm-cover-play">' + ICON.play + '</span></button>') +
+        '<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button class="btn" data-act="plBack">← Retour</button>' + thumb(p.art, '♪') + '<div style="flex:1;min-width:0"><h2 style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.title) + '</h2><span class="muted small">' + esc(p.sub || '') + (m.items.length ? ' · ' + m.items.length + (m.items.length > 1 ? ' titres' : ' titre') : '') + '</span></div></div>' +
+        '<div class="row">' + (m.items.length ? '<button class="btn pri" data-act="plPlay">' + ICON.play + ' Tout lire</button><button class="btn" data-act="plShuffle">' + ICON.shuffle + ' Aléatoire</button>' : '') +
+        (p.liked || p.dj ? '' : '<button class="btn" data-act="favPl" aria-pressed="' + isFavPl(p.id) + '">' + (isFavPl(p.id) ? ICON.starOn + ' Enregistrée' : ICON.star + ' Enregistrer') + '</button>') + '</div></div>';
+      h += '<aside class="ytm-side" aria-label="Titres de la playlist"><div class="ytm-list" id="ytmList">';
       if (m.loading) h += '<div class="empty">Chargement de la playlist…</div>';
       else if (m.err) h += '<div class="empty err">' + esc(m.err) + '</div>';
-      else h += '<div class="list">' + m.items.map((v, i) => '<div class="item' + (S.current && S.current.kind === 'youtube' && S.current.id === v.id ? ' cur' : '') + '"><button class="round out" data-act="plItem" data-i="' + i + '" aria-label="Lire ' + esc(v.title) + '">' + ICON.play + '</button>' + thumb(v.art, '♪') + '<div class="grow"><div class="t">' + esc(v.title) + '</div><div class="s">' + esc(v.sub) + '</div></div></div>').join('') + '</div>';
+      else h += m.items.map((v, i) => '<div class="item' + (S.current && S.current.kind === 'youtube' && S.current.id === v.id ? ' cur' : '') + '"><button class="ytm-pick" data-act="plItem" data-i="' + i + '" aria-label="Lire ' + esc(v.title) + '"><span class="num">' + (i + 1) + '</span>' + thumb(v.art, '♪') + '<span class="grow"><span class="t">' + esc(v.title) + '</span><span class="s">' + esc(v.sub) + '</span></span></button><button class="round sm" data-act="qAdd" data-ref="' + ref({ item: v }) + '" aria-label="Ajouter à la file" title="Ajouter à la file">' + ICON.plus + '</button></div>').join('');
+      h += '</div>' + (m.items.length > 1 ? '<div class="ytm-nav"><button class="btn" data-act="plPrevT" aria-label="Titre précédent">' + ICON.prev + ' Précédent</button>' + (pos ? '<span class="muted small" style="min-width:64px;text-align:center">' + pos + '</span>' : '') + '<button class="btn" data-act="plNextT" aria-label="Titre suivant">Suivant ' + ICON.next + '</button></div>' : '') + '</aside></div>';
       return h + '</section>';
     }
+    if (V.kind === 'youtube') h += '<div id="ytSlot" class="slot" style="max-width:820px;margin-bottom:20px"></div>';
     h += '<form class="inline" data-form="plLink" style="margin-bottom:10px"><label class="sr" for="pll">Lien de playlist</label><input id="pll" type="url" placeholder="Colle le lien d’une playlist YouTube ou YouTube Music (…list=…)"><button class="btn pri">Ouvrir</button></form>';
     h += '<p class="small muted" style="margin:0 0 6px">Ta playlist doit être <b>publique</b> ou <b>non répertoriée</b>. Pour tes playlists privées, connecte-toi avec Google ci-dessous.</p></section>';
     h += '<section><div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Mes playlists</h2>' +
@@ -808,13 +836,13 @@ function favPodBtn(p) { const f = isFavPod(p.id); return '<button class="round" 
 function podTile(p) { return '<button class="tile" data-act="openPod" data-ref="' + ref(p) + '">' + thumb(p.art, 'P') + '<span class="t">' + esc(p.title) + '</span><span class="muted small">' + esc(p.sub || '') + '</span></button>'; }
 const isFavChan = (id) => S.fav.ytChannels.some((c) => c.id === id);
 function favChanBtn(c) { const f = isFavChan(c.id); return '<button class="round" data-act="favChan" data-ref="' + ref({ id: c.id, title: c.title, art: c.art }) + '" aria-label="' + (f ? 'Retirer des favoris' : 'Ajouter aux favoris') + '" aria-pressed="' + f + '">' + (f ? ICON.starOn : ICON.star) + '</button>'; }
-function vidCard(v) { return '<button class="vcard" data-act="play" data-ref="' + ref({ item: v }) + '">' + (safeUrl(v.art) ? '<img src="' + esc(v.art) + '" alt="" loading="lazy">' : '') + '<span class="t">' + esc(v.title) + '</span><span class="muted small">' + esc(v.sub) + (v.date ? ' · ' + fmtDate(v.date) : '') + '</span></button>'; }
+function vidCard(v) { return '<div class="vwrap"><button class="vcard" data-act="play" data-ref="' + ref({ item: v }) + '">' + (safeUrl(v.art) ? '<img src="' + esc(v.art) + '" alt="" loading="lazy">' : '') + '<span class="t">' + esc(v.title) + '</span><span class="muted small">' + esc(v.sub) + (v.date ? ' · ' + fmtDate(v.date) : '') + '</span></button><button class="btn sm" data-act="qAdd" data-ref="' + ref({ item: v }) + '">' + ICON.plus + ' File</button></div>'; }
 
 function renderMini() {
   document.body.classList.toggle('isPlaying', !!(S.current && S.playing));
   const m = $('#mini');
   const c = S.current;
-  if (!c) { m.classList.add('hide'); syncDock(); if (window.placeSifr) placeSifr(); return; }
+  if (!c) { m.classList.add('hide'); syncDock(); if (window.placeSifr) placeSifr(); if (typeof updatePip === 'function') updatePip(); return; }
   m.classList.remove('hide');
   const audio = c.kind !== 'youtube' && c.kind !== 'twitch';
   const seekable = audio && c.kind !== 'radio';
@@ -827,14 +855,19 @@ function renderMini() {
     (S.queue.length > 1 ? '<button class="round" data-act="next" aria-label="Suivant">' + ICON.next + '</button>' : '') +
     (c.kind === 'podcast' ? '<button class="round" data-act="skip" data-arg="30" aria-label="Avancer de 30 secondes">' + ICON.fwd + '</button>' : '') +
     (audio ? '<button class="btn sm ghost" data-act="openBig">' + ICON.up + ' Agrandir</button>' : '<button class="btn sm ghost" data-act="dockGo">Voir</button>') +
+    '<button class="btn sm" data-act="qToggle" aria-expanded="' + $('#queuePanel').classList.contains('show') + '" title="File d\u2019attente">' + ICON.queue + ' File' + (S.queue.length - S.qi - 1 > 0 ? ' (' + (S.queue.length - S.qi - 1) + ')' : '') + '</button>' +
+    ('documentPictureInPicture' in window ? '<button class="round" data-act="pipOpen" aria-label="Mini-lecteur flottant" title="Mini-lecteur flottant">' + ICON.pip + '</button>' : '') +
     '<button class="round" data-act="stop" aria-label="Arrêter">' + ICON.x + '</button>';
   const r = $('#miniRange'); if (r) r.addEventListener('input', (e) => seekTo(e.target.value));
   onTime();
   syncDock();
   placeSifr();
+  updatePip();
+  if ($('#queuePanel').classList.contains('show')) renderQueue();
 }
 function updatePlayUI() {
   document.body.classList.toggle('isPlaying', !!S.playing);
+  updatePip();
   const b = $('#miniPlay'); if (b) { b.innerHTML = S.playing ? ICON.pause : ICON.play; b.setAttribute('aria-label', S.playing ? 'Pause' : 'Lecture'); }
   const bp = $('#bigPlay'); if (bp) { bp.innerHTML = S.playing ? ICON.pause : ICON.play; bp.setAttribute('aria-label', S.playing ? 'Pause' : 'Lecture'); }
   if (S.tab === 'home') { const h = document.querySelector('.resume .round.huge'); if (h) h.innerHTML = S.playing ? ICON.pause : ICON.play; }
@@ -937,7 +970,6 @@ const ACT = {
   dockGo: () => { closeBig(); if (V.kind) { S.tab = V.kind; render(); window.scrollTo(0, 0); } },
   shuffle: () => { S.shuffle = !S.shuffle; renderBig(); },
   speed: () => { if (!A.active) return; const r = [1, 1.25, 1.5, 1.75, 2, 0.75]; const i = (r.indexOf(A.active.playbackRate) + 1) % r.length; A.active.playbackRate = r[i]; renderBig(); },
-  qJump: (d) => { const i = Number(d.i); playItem(S.queue[i], S.queue, i); },
   refreshNews: () => { refreshNews(); render(); },
   openFav: (d) => {
     const f = REG[d.ref]; if (!f) return;
@@ -956,7 +988,7 @@ const ACT = {
   openPod: (d) => { const p = REG[d.ref]; if (p) { openPodcast(p); window.scrollTo(0, 0); } },
   podBack: () => { S.pod.open = null; render(); },
   favPod: (d) => { const p = REG[d.ref]; if (!p) return; if (isFavPod(p.id)) S.fav.podcasts = S.fav.podcasts.filter((x) => x.id !== p.id); else S.fav.podcasts.push({ id: p.id, title: p.title, sub: p.sub, art: p.art }); saveFav(); render(); },
-  playEp: (d) => { const i = Number(d.i); playItem(S.pod.eps[i], S.pod.eps, i); },
+  playEp: (d) => { const i = Number(d.i); playItem(S.pod.eps[i], S.pod.eps.slice(), i); },
   ytMode: (d) => { S.yt.mode = d.arg; S.yt.results = []; render(); },
   ytChan: (d) => { const c = REG[d.ref]; if (c) { openChannel(c); window.scrollTo(0, 0); } },
   ytChanBack: () => { S.yt.chanOpen = null; render(); },
@@ -972,10 +1004,19 @@ const ACT = {
   plOpen: (d) => { const p = REG[d.ref]; if (p) openPlaylist(Object.assign({}, p)); },
   plBack: () => { S.ytm.pl = null; S.ytm.err = ''; render(); },
   plPlay: () => playList(S.ytm.items, false),
+  qAdd: (d) => { const o = REG[d.ref]; if (o && o.item) queueAdd(o.item); },
+  qToggle: () => queueToggle(),
+  qJump: (d) => { const i = Number(d.i); if (S.queue[i]) playItem(S.queue[i], S.queue, i).then(refreshQueueUI); },
+  qUp: (d) => { const i = Number(d.i); qMove(i, i - 1); },
+  qDown: (d) => { const i = Number(d.i); qMove(i, i + 1); },
+  qNextUp: (d) => { const i = Number(d.i); qMove(i, i > S.qi ? S.qi + 1 : S.qi); },
+  qDel: (d) => { const i = Number(d.i); if (i === S.qi || !S.queue[i]) return; S.queue.splice(i, 1); if (i < S.qi) S.qi--; refreshQueueUI(); },
+  qClear: () => { S.queue = S.queue.slice(0, S.qi + 1); refreshQueueUI(); toast('La suite de la file est vidée.'); },
+  pipOpen: () => openPip(),
   plPrevT: () => { if (S.current && S.current.kind === 'youtube' && S.queue.length > 1) prev(); else if (S.ytm.items.length) playItem(S.ytm.items[0], S.ytm.items, 0).then(render); },
   plNextT: () => { if (S.current && S.current.kind === 'youtube' && S.queue.length > 1) next(); else if (S.ytm.items.length) playItem(S.ytm.items[0], S.ytm.items, 0).then(render); },
   plShuffle: () => playList(S.ytm.items, true),
-  plItem: (d) => { const i = Number(d.i); playItem(S.ytm.items[i], S.ytm.items, i).then(render); },
+  plItem: (d) => { const i = Number(d.i); playItem(S.ytm.items[i], S.ytm.items.slice(), i).then(render); },
   plDj: () => { if (S.ytm.dj) { S.ytm.pl = { id: 'dj', title: S.ytm.dj.title, sub: 'Composée par Sifr', dj: true }; S.ytm.items = S.ytm.dj.items; S.ytm.err = ''; render(); } },
   favPl: () => { const p = S.ytm.pl; if (!p) return; if (isFavPl(p.id)) S.fav.ytPlaylists = S.fav.ytPlaylists.filter((x) => x.id !== p.id); else S.fav.ytPlaylists.push({ id: p.id, title: p.title, sub: p.sub, art: p.art }); saveFav(); render(); },
   gLogin: () => gLogin(), gLogout: () => gLogout(), gRefresh: () => loadMine(),
@@ -1080,7 +1121,7 @@ async function playlistItems(id) {
 }
 async function openPlaylist(meta) {
   S.tab = 'ytmusic';
-  S.ytm.pl = meta; S.ytm.items = []; S.ytm.loading = true; S.ytm.err = ''; render(); window.scrollTo(0, 0);
+  S.ytm.pl = meta; S.ytm.items = []; S.ytm.loading = true; S.ytm.err = ''; S.ytm.listScroll = null; S.ytm.lastCur = null; render(); window.scrollTo(0, 0);
   try {
     if (!meta.title || meta.title === 'Playlist YouTube') Object.assign(meta, await playlistInfo(meta.id));
     S.ytm.items = await playlistItems(meta.id);
@@ -1173,7 +1214,7 @@ async function djPlaylist(title, tracks) {
       else missing.push(q);
     } catch (e) { missing.push(q); if (/Quota/i.test(e.message)) break; }
   }
-  if (found.length) { S.queue = found; S.ytm.dj = { title: title || 'Playlist de Sifr', items: found }; renderMini(); }
+  if (found.length) { S.queue = found.slice(); S.ytm.dj = { title: title || 'Playlist de Sifr', items: found }; renderMini(); }
   return { found, missing };
 }
 const isFavPl = (id) => S.fav.ytPlaylists.some((p) => p.id === id);
@@ -1415,7 +1456,7 @@ async function sifrTool(name, a) {
         const items = await playlistItems(p.id);
         if (!items.length) return { data: { erreur: 'playlist vide ou privée' } };
         S.ytm.pl = Object.assign({}, p); S.ytm.items = items;
-        await playItem(items[0], items, 0); return { data: { lance: p.title, titres: items.length } };
+        await playItem(items[0], items.slice(), 0); return { data: { lance: p.title, titres: items.length } };
       }
       case 'creer_playlist_dj': {
         if (!S.settings.ytKey) return { data: { erreur: 'clé YouTube absente des Réglages' } };
@@ -1503,19 +1544,133 @@ Object.assign(FORMS, {
   gemKey: (f) => { const v = f.querySelector('input').value.trim(); if (!v) return; S.settings.gemKey = v; S.settings.gemModel = ''; S.settings.gemModels = []; saveSettings(); render(); renderSifr(); toast('Clé Gemini enregistrée. Clique sur « Tester » pour vérifier.'); }
 });
 
+/* ============ File d'attente ============ */
+function queueAdd(item) {
+  item = Object.assign({}, item);
+  if (!S.current) { playItem(item, [item], 0); return; }
+  if (!S.queue.length || S.qi < 0) { S.queue = [S.current]; S.qi = 0; }
+  S.queue.push(item);
+  toast('Ajouté à la file · ' + (S.queue.length - S.qi - 1) + ' à suivre');
+  refreshQueueUI();
+}
+function qMove(from, to) {
+  const n = S.queue.length;
+  if (from < 0 || from >= n || to < 0 || to >= n || from === to) return;
+  const [it] = S.queue.splice(from, 1); S.queue.splice(to, 0, it);
+  if (from === S.qi) S.qi = to;
+  else if (from < S.qi && to >= S.qi) S.qi--;
+  else if (from > S.qi && to <= S.qi) S.qi++;
+  refreshQueueUI();
+}
+function queueToggle(force) {
+  const p = $('#queuePanel');
+  const open = typeof force === 'boolean' ? force : !p.classList.contains('show');
+  p.classList.toggle('show', open); document.body.classList.toggle('queueOpen', open);
+  if (open) { $('#queueList').dataset.scrolled = ''; renderQueue(); }
+  renderMini();
+}
+function renderQueue() {
+  const box = $('#queueList'); if (!box) return;
+  const q = S.queue, up = Math.max(0, q.length - S.qi - 1);
+  $('#queueCount').textContent = q.length ? up + ' à suivre' : '';
+  if (!q.length) { box.innerHTML = '<div class="empty">La file est vide. Utilise le bouton <b>+</b> à côté d’un titre pour l’ajouter.</div>'; return; }
+  const keep = box.scrollTop;
+  box.innerHTML = q.map((x, i) => {
+    const cur = i === S.qi, past = i < S.qi;
+    return '<div class="qrow' + (cur ? ' cur' : '') + (past ? ' past' : '') + '" draggable="' + (!cur) + '" data-i="' + i + '">' +
+      '<span class="grip" aria-hidden="true">' + (cur ? '' : ICON.grip) + '</span>' +
+      '<button class="qpick" data-act="qJump" data-i="' + i + '" aria-label="Lire ' + esc(x.title) + '"><span class="t">' + esc(x.title) + '</span><span class="s">' + (cur ? '<span class="org">EN COURS</span> · ' : '') + esc(KIND[x.kind] || '') + (x.sub ? ' · ' + esc(x.sub) : '') + '</span></button>' +
+      (cur ? '' : (i > S.qi + 1 || past ? '<button class="btn sm" data-act="qNextUp" data-i="' + i + '" title="Lire juste après le titre en cours">Ensuite</button>' : '') +
+        '<button class="round sm" data-act="qUp" data-i="' + i + '" aria-label="Monter"' + (i === 0 ? ' disabled' : '') + '>' + ICON.arrUp + '</button>' +
+        '<button class="round sm" data-act="qDown" data-i="' + i + '" aria-label="Descendre"' + (i === q.length - 1 ? ' disabled' : '') + '>' + ICON.arrDown + '</button>' +
+        '<button class="round sm" data-act="qDel" data-i="' + i + '" aria-label="Retirer de la file">' + ICON.x + '</button>') + '</div>';
+  }).join('');
+  const c = box.querySelector('.qrow.cur');
+  if (c && !box.dataset.scrolled) { box.scrollTop = Math.max(0, c.offsetTop - 40); box.dataset.scrolled = '1'; } else box.scrollTop = keep;
+}
+function refreshQueueUI() {
+  renderMini();
+  if ($('#big').classList.contains('show')) renderBig();
+  if (S.tab === 'ytmusic' && S.ytm.pl) render();
+}
+(() => { // glisser-déposer dans la file
+  const box = document.getElementById('queueList'); let from = -1;
+  box.addEventListener('dragstart', (e) => { const r = e.target.closest && e.target.closest('.qrow'); if (!r) return; from = Number(r.dataset.i); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(from)); } catch (err) {} r.classList.add('drag'); });
+  box.addEventListener('dragover', (e) => { if (from < 0) return; e.preventDefault(); const r = e.target.closest('.qrow'); box.querySelectorAll('.over').forEach((x) => x.classList.remove('over')); if (r) r.classList.add('over'); });
+  box.addEventListener('drop', (e) => { e.preventDefault(); const r = e.target.closest('.qrow'); if (r && from >= 0) qMove(from, Number(r.dataset.i)); from = -1; });
+  box.addEventListener('dragend', () => { from = -1; box.querySelectorAll('.drag,.over').forEach((x) => x.classList.remove('drag', 'over')); });
+})();
+
+/* ============ Mini-lecteur flottant (Document Picture-in-Picture) ============ */
+const P = { win: null, raf: 0, t0: performance.now() };
+const PIP_CSS = `*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0B0708;color:#F5EDEE;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+.pp{height:100%;display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:radial-gradient(ellipse at 50% 120%,rgba(255,46,76,.18),transparent 60%)}
+.top{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#A8979A;letter-spacing:1px;text-transform:uppercase}
+.logo{font-family:Rajdhani,sans-serif;font-weight:700;font-size:14px;letter-spacing:1px;text-transform:none;color:#F5EDEE}.logo b{color:#FF8A1F}
+.t{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s{font-size:12px;color:#A8979A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+canvas{width:100%;flex:1;min-height:30px}
+.bar{height:4px;border-radius:2px;background:#2A1A1C;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#FF2E4C;box-shadow:0 0 8px #FF2E4C}
+.ctr{display:flex;align-items:center;justify-content:center;gap:14px}
+button{border:0;background:transparent;color:#F5EDEE;width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+button:hover{background:#160E10}button.big{width:46px;height:46px;background:#FF2E4C;color:#0B0708;box-shadow:0 0 16px rgba(255,46,76,.6)}`;
+async function openPip() {
+  if (!('documentPictureInPicture' in window)) { toast('Le mini-lecteur flottant demande Chrome ou Edge récent.'); return; }
+  if (P.win) { P.win.focus(); return; }
+  try {
+    const w = await documentPictureInPicture.requestWindow({ width: 340, height: 200 });
+    P.win = w;
+    const d = w.document;
+    d.title = 'A.Del Pulse';
+    const st = d.createElement('style'); st.textContent = PIP_CSS; d.head.appendChild(st);
+    d.body.innerHTML = '<div class="pp"><div class="top"><span class="logo">A.Del <b>Pulse</b></span><span id="ppKind"></span></div><div class="t" id="ppT"></div><div class="s" id="ppS"></div><canvas id="ppViz" width="640" height="120"></canvas><div class="bar"><i id="ppBar"></i></div><div class="ctr"><button id="ppPrev" aria-label="Précédent">' + ICON.prev + '</button><button id="ppPlay" class="big" aria-label="Lecture">' + ICON.play + '</button><button id="ppNext" aria-label="Suivant">' + ICON.next + '</button></div></div>';
+    d.getElementById('ppPrev').addEventListener('click', () => prev());
+    d.getElementById('ppPlay').addEventListener('click', () => togglePlay());
+    d.getElementById('ppNext').addEventListener('click', () => next());
+    w.addEventListener('pagehide', () => { P.win = null; P.raf = 0; });
+    updatePip();
+    P.raf = w.requestAnimationFrame(drawPip);
+  } catch (e) { toast('Mini-lecteur impossible : ' + (e.message || e)); }
+}
+function updatePip() {
+  if (!P.win) return;
+  const d = P.win.document, c = S.current;
+  d.getElementById('ppT').textContent = c ? c.title : 'Rien en lecture';
+  d.getElementById('ppS').textContent = c ? (c.sub || '') : '';
+  d.getElementById('ppKind').textContent = c ? (KIND[c.kind] || '') : '';
+  const b = d.getElementById('ppPlay'); b.innerHTML = S.playing ? ICON.pause : ICON.play; b.setAttribute('aria-label', S.playing ? 'Pause' : 'Lecture');
+}
+function drawPip(now) {
+  if (!P.win) return;
+  P.raf = P.win.requestAnimationFrame(drawPip);
+  const d = P.win.document, cv = d.getElementById('ppViz'); if (!cv) return;
+  const g = cv.getContext('2d'), W = cv.width, Hh = cv.height, N = 40, t = (now - P.t0) / 1000;
+  const vals = [];
+  const real = S.playing && A.an && !A.decorative && A.active === A.el;
+  if (real) { A.an.getByteFrequencyData(A.data); for (let k = 0; k < N; k++) vals.push(A.data[Math.min(A.data.length - 1, 1 + Math.floor(Math.pow(k / (N - 1), 1.6) * A.data.length * 0.7))] / 255); }
+  else for (let k = 0; k < N; k++) vals.push(S.playing ? Math.max(0.06, (0.5 + 0.5 * Math.sin(t * 7 + k * 0.7)) * (0.55 + 0.45 * Math.sin(t * 2.3 + k * 0.31)) * (1 - k / (N * 1.4))) : 0.05);
+  g.clearRect(0, 0, W, Hh);
+  const bw = W / N;
+  vals.forEach((v, k) => { const m = k / (N - 1); g.fillStyle = 'rgb(255,' + Math.round(46 + 92 * m) + ',' + Math.round(76 - 45 * m) + ')'; const h = Math.max(4, v * Hh * 0.95); g.fillRect(k * bw + 2, (Hh - h) / 2, bw - 4, h); });
+  let pct = 0;
+  if (V.kind === 'youtube' && V.ytp && V.ytp.getDuration) { const du = V.ytp.getDuration(); if (du > 0) pct = V.ytp.getCurrentTime() / du; }
+  else if (!V.kind && A.active && isFinite(A.active.duration) && A.active.duration > 0) pct = A.active.currentTime / A.active.duration;
+  d.getElementById('ppBar').style.width = (pct * 100).toFixed(1) + '%';
+}
+
 /* ============ Logo qui bat au rythme ============ */
 (() => {
-  const logo = document.getElementById('mainLogo');
+  const logo = document.getElementById('mainLogo'), fox = document.getElementById('sifr');
   let lb = 0, buf = null;
   function loop() {
     requestAnimationFrame(loop);
     const real = S.playing && A.an && !A.decorative && A.active === A.el;
-    if (!real) { if (lb > 0.01) { lb *= 0.85; logo.style.setProperty('--beat', lb.toFixed(2)); } else if (lb) { lb = 0; logo.style.setProperty('--beat', 0); } return; }
+    if (!real) { if (lb > 0.01) { lb *= 0.85; logo.style.setProperty('--beat', lb.toFixed(2)); fox.style.setProperty('--beat', lb.toFixed(2)); } else if (lb) { lb = 0; logo.style.setProperty('--beat', 0); fox.style.setProperty('--beat', 0); } return; }
     if (!buf) buf = new Uint8Array(A.an.frequencyBinCount);
     A.an.getByteFrequencyData(buf);
     const bass = (buf[0] + buf[1] + buf[2] + buf[3]) / 1020;
     lb = lb * 0.55 + Math.pow(bass, 2) * 0.45;
-    logo.style.setProperty('--beat', lb.toFixed(2));
+    logo.style.setProperty('--beat', lb.toFixed(2)); fox.style.setProperty('--beat', lb.toFixed(2));
   }
   requestAnimationFrame(loop);
 })();
