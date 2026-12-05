@@ -47,7 +47,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 0;min-width:0}
 .iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt2);display:inline-flex;align-items:center;justify-content:center}
 .iconbtn.on{border-color:var(--red);color:var(--red)}
 
-main{max-width:1360px;margin:0 auto;padding:28px max(32px, calc(170px - max(0px, (100vw - 1360px) / 2))) 150px 32px;display:flex;flex-direction:column;gap:36px}
+main{max-width:1360px;margin:0 auto;padding:28px 32px 150px;display:flex;flex-direction:column;gap:36px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
 .glowcard{border-color:var(--line2);box-shadow:0 0 0 1px rgba(255,46,76,.15),0 0 40px rgba(255,46,76,.12)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
@@ -212,7 +212,7 @@ body:not(.isPlaying) .s-zz{display:block}
 @keyframes sscan{to{background-position:0 16px}}
 @keyframes sbase{0%,100%{opacity:.55;transform:scaleX(1)}50%{opacity:.95;transform:scaleX(1.1)}}
 @keyframes sdot{0%,80%,100%{opacity:.25}40%{opacity:1}}
-#sifr{position:fixed;right:20px;bottom:96px;z-index:45;display:flex;flex-direction:column;align-items:center;border:0;background:transparent;padding:0;cursor:pointer}
+#sifr{position:fixed;right:20px;bottom:96px;z-index:45;display:flex;flex-direction:column;align-items:center;border:0;background:transparent;padding:0;cursor:grab;touch-action:none;user-select:none}#sifr img{-webkit-user-drag:none;pointer-events:none}#sifr.dragging{cursor:grabbing}#sifr.dragging .s-float{animation-play-state:paused}
 #sifr:focus-visible{outline:2px solid var(--org);outline-offset:6px;border-radius:12px}
 .sifr-fox{position:relative;display:block;width:118px;aspect-ratio:388/433}
 .sifr-fox img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

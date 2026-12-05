@@ -1244,11 +1244,39 @@ function renderSifr() {
   $('#sifrVoiceBtn').setAttribute('aria-pressed', SF.voice);
 }
 function placeSifr() {
-  const mini = $('#mini');
+  const mini = $('#mini'), fox = $('#sifr'), pan = $('#sifrPanel');
   const mh = mini.classList.contains('hide') ? 0 : mini.offsetHeight;
-  $('#sifr').style.bottom = (mh + 10) + 'px';
-  $('#sifrPanel').style.bottom = (mh + 16) + 'px';
+  const pos = store.get('sifrPos', null);
+  if (!pos) {
+    fox.style.left = fox.style.top = ''; fox.style.right = '';
+    fox.style.bottom = (mh + 10) + 'px';
+    pan.style.left = pan.style.top = pan.style.right = ''; pan.style.bottom = (mh + 16) + 'px';
+    return;
+  }
+  const vw = window.innerWidth, vh = window.innerHeight, fw = fox.offsetWidth || 120, fh = fox.offsetHeight || 150;
+  const x = Math.min(Math.max(4, pos.x * vw), vw - fw - 4), y = Math.min(Math.max(70, pos.y * vh), vh - fh - mh - 4);
+  fox.style.right = fox.style.bottom = 'auto'; fox.style.left = x + 'px'; fox.style.top = y + 'px';
+  if (vw <= 700) { pan.style.left = pan.style.top = pan.style.right = ''; pan.style.bottom = ''; return; }
+  const pw = Math.min(410, vw - 32), ph = Math.min(620, vh * 0.74);
+  let px = x + fw / 2 > vw / 2 ? x - pw - 8 : x + fw + 8;
+  px = Math.min(Math.max(12, px), vw - pw - 12);
+  let pb = vh - (y + fh); pb = Math.min(Math.max(mh + 16, pb), vh - ph - 80);
+  pan.style.right = 'auto'; pan.style.top = 'auto'; pan.style.left = px + 'px'; pan.style.bottom = Math.max(mh + 16, pb) + 'px';
 }
+(() => { // Sifr se déplace : clic maintenu + glisser ; double-clic = retour dans le coin
+  const fox = document.getElementById('sifr'); let st = null;
+  fox.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; const r = fox.getBoundingClientRect(); st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false }; });
+  window.addEventListener('pointermove', (e) => {
+    if (!st || e.pointerId !== st.id) return;
+    const dx = e.clientX - st.sx, dy = e.clientY - st.sy;
+    if (!st.moved && Math.hypot(dx, dy) < 6) return;
+    if (!st.moved) { st.moved = true; try { fox.setPointerCapture(e.pointerId); } catch (err) {} fox.classList.add('dragging'); }
+    store.set('sifrPos', { x: (st.ox + dx) / window.innerWidth, y: (st.oy + dy) / window.innerHeight }); placeSifr();
+  });
+  const end = (e) => { if (!st) return; if (st.moved) { fox.classList.add('justDragged'); setTimeout(() => fox.classList.remove('justDragged'), 0); } fox.classList.remove('dragging'); st = null; };
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  fox.addEventListener('dblclick', () => { store.set('sifrPos', null); placeSifr(); sifrToggle(false); toast('Sifr est revenu dans son coin.'); });
+})();
 window.addEventListener('resize', placeSifr);
 function sifrToggle(force) {
   SF.open = typeof force === 'boolean' ? force : !SF.open;
@@ -1256,7 +1284,7 @@ function sifrToggle(force) {
   $('#sifr').setAttribute('aria-expanded', SF.open);
   if (SF.open) { renderSifr(); placeSifr(); setTimeout(() => $('#sifrIn').focus(), 50); }
 }
-$('#sifr').addEventListener('click', () => sifrToggle());
+$('#sifr').addEventListener('click', () => { if ($('#sifr').classList.contains('justDragged')) return; sifrToggle(); });
 $('#sifrPanel').addEventListener('keydown', (e) => { if (e.key === 'Escape') { sifrToggle(false); $('#sifr').focus(); } });
 function saveSifrLog() { store.set('sifrLog', SF.msgs.slice(-40)); }
 function sifrSpeak(t) {
